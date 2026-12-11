@@ -68,3 +68,5 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+apply(from = rootProject.file("gradle/pinrouter-signing.gradle"))

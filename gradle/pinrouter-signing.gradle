@@ -1,0 +1,47 @@
+import java.util.Properties
+
+/**
+ * Shared release signing for :app and :send.
+ * Loads PINROUTER_* from keystore.properties, then Gradle properties, then env.
+ * Missing credentials → release stays unsigned (assemble still works).
+ */
+def props = new Properties()
+def localFile = rootProject.file("keystore.properties")
+if (localFile.isFile()) {
+    localFile.withInputStream { props.load(it) }
+}
+
+def prop = { String name ->
+    def v = props.getProperty(name)?.trim()
+    if (v) return v
+    v = findProperty(name)?.toString()?.trim()
+    if (v) return v
+    return System.getenv(name)?.trim()
+}
+
+def storePathValue = prop("PINROUTER_STORE_FILE")
+def storePassValue = prop("PINROUTER_STORE_PASSWORD")
+def keyAliasValue = prop("PINROUTER_KEY_ALIAS")
+def keyPassValue = prop("PINROUTER_KEY_PASSWORD")
+
+if (storePathValue && storePassValue && keyAliasValue && keyPassValue) {
+    def storeFileCandidate = rootProject.file(storePathValue)
+    def resolved = storeFileCandidate.isFile() ? storeFileCandidate
+            : (file(storePathValue).isFile() ? file(storePathValue) : null)
+    if (resolved != null) {
+        android.signingConfigs {
+            release {
+                storeFile resolved
+                storePassword storePassValue
+                keyAlias keyAliasValue
+                keyPassword keyPassValue
+            }
+        }
+        android.buildTypes.release.signingConfig = android.signingConfigs.release
+        logger.lifecycle("PinRouter (${project.name}): release signing configured")
+    } else {
+        logger.warn("PinRouter (${project.name}): PINROUTER_STORE_FILE not found ($storePathValue); release unsigned")
+    }
+} else {
+    logger.lifecycle("PinRouter (${project.name}): no release keystore; see keystore.properties.example")
+}

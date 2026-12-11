@@ -21,28 +21,37 @@ Shared AES-GCM wire format lives in the `:crypto` module (keep in sync with `sen
 
 ### Release build / signing
 
-Release builds enable R8 minify. Create a local keystore (never commit it):
+Release builds enable R8 minify. Both `:app` and `:send` load signing from a local file (never commit secrets):
+
+1. Create a keystore (once):
 
 ```bash
 keytool -genkey -v -keystore pinrouter.keystore -alias pinrouter -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-In `~/.gradle/gradle.properties` or a machine-local `keystore.properties` (gitignored):
+2. Copy [`keystore.properties.example`](keystore.properties.example) → `keystore.properties` (gitignored) and fill in:
 
 ```properties
-PINROUTER_STORE_FILE=/absolute/path/pinrouter.keystore
+PINROUTER_STORE_FILE=pinrouter.keystore
 PINROUTER_STORE_PASSWORD=…
 PINROUTER_KEY_ALIAS=pinrouter
 PINROUTER_KEY_PASSWORD=…
 ```
 
-Then:
+You can also set the same `PINROUTER_*` keys in `~/.gradle/gradle.properties` or the environment. Shared logic: [`gradle/pinrouter-signing.gradle`](gradle/pinrouter-signing.gradle).
+
+3. Build:
 
 ```bash
 ./gradlew assembleRelease
 ```
 
-Sideload on H9: `adb install -r app/build/outputs/apk/release/app-release.apk` (after configuring signing). Unsigned release APKs need a signing config in `app/build.gradle.kts` before Play/sideload use.
+| APK | Path |
+|-----|------|
+| HU release | `app/build/outputs/apk/release/app-release.apk` |
+| Phone release | `send/build/outputs/apk/release/send-release.apk` |
+
+Without `keystore.properties`, `assembleRelease` still runs but the APK is **unsigned** (not installable). Sideload on H9 after signing: `adb install -r app/build/outputs/apk/release/app-release.apk`.
 
 ## Android phone → car (no browser)
 
