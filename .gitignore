@@ -1,0 +1,35 @@
+*.iml
+.gradle/
+/build/
+**/build/
+local.properties
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+.hermes/
+
+# Sideload / lab binaries
+apks/
+*.apk
+*.aab
+
+# Emulator / UI capture noise
+emulator-*.log
+emulator-*.err
+emulator-*.png
+ui.xml
+ui-*.xml
+
+# Locale lab: screenshots + prefs dumps (may contain AES keys)
+tools/lab/locale-test/*.png
+tools/lab/locale-test/pinrouter*.xml
+tools/lab/locale-test/*-ar.xml
+tools/lab/locale-test/*-en.xml
+
+# Compiled tooling
+tools/*.class
+*.keystore
+*.jks

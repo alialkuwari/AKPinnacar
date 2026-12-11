@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">أرسل إلى السيارة</string>
+    <string name="how_to">1. في السيارة: الإعدادات → عرض رمز الاقتران\n2. امسح الرمز بكاميرا هذا الهاتف (يفتح التطبيق)\n3. واتساب → مشاركة → أرسل إلى السيارة</string>
+    <string name="your_name">اسمك (يظهر في السيارة)</string>
+    <string name="name_hint">مثال: سارة</string>
+    <string name="unpair">إلغاء اقتران هذا الهاتف</string>
+    <string name="unpaired">تم إلغاء الاقتران</string>
+    <string name="invalid_pairing">رابط اقتران غير صالح</string>
+    <string name="paired_ok">تم الاقتران بالسيارة ✓</string>
+    <string name="paired_status">مقترن ✓\nالموضوع: %1$s\nالخادم: %2$s</string>
+    <string name="not_paired">غير مقترن — امسح رمز السيارة بكاميرا هذا الهاتف.</string>
+    <string name="scan_qr_first">افتح «أرسل إلى السيارة» وامسح رمز السيارة أولاً</string>
+    <string name="no_link">لا يوجد رابط للإرسال</string>
+    <string name="sending">جارٍ الإرسال إلى السيارة…</string>
+    <string name="sent_ok">أُرسل إلى السيارة ✓</string>
+    <string name="send_failed">فشل الإرسال: %1$s</string>
+    <string name="language">اللغة</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+</resources>

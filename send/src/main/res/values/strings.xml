@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Send to Car</string>
+    <string name="how_to">1. On the car: Settings → Show pairing QR\n2. Scan with this phone’s camera (opens this app)\n3. WhatsApp → Share → Send to Car</string>
+    <string name="your_name">Your name (shown on the car)</string>
+    <string name="name_hint">e.g. Sara</string>
+    <string name="unpair">Unpair this phone</string>
+    <string name="unpaired">Unpaired</string>
+    <string name="invalid_pairing">Invalid pairing link</string>
+    <string name="paired_ok">Paired with car ✓</string>
+    <string name="paired_status">Paired ✓\nTopic: %1$s\nServer: %2$s</string>
+    <string name="not_paired">Not paired — scan the car QR with this phone’s camera.</string>
+    <string name="scan_qr_first">Open Send to Car and scan the car QR first</string>
+    <string name="no_link">No link to send</string>
+    <string name="sending">Sending to car…</string>
+    <string name="sent_ok">Sent to car ✓</string>
+    <string name="send_failed">Send failed: %1$s</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+</resources>

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PinRouter</string>
+    <string name="channel_pins">نقاط واردة</string>
+    <string name="channel_service">مستمع الترحيل</string>
+    <string name="notification_listening">جارٍ الاستماع للنقاط…</string>
+    <string name="notification_new_pin">نقطة جديدة</string>
+    <string name="notification_from">من %1$s</string>
+    <string name="notification_tap_to_open">اضغط للفتح</string>
+
+    <string name="settings">الإعدادات</string>
+    <string name="waiting_for_pin">بانتظار نقطة…</string>
+    <string name="resolving">جارٍ التحليل…</string>
+    <string name="ready">جاهز</string>
+    <string name="place_search">بحث عن مكان: %1$s</string>
+    <string name="pin_from"> — من %1$s</string>
+    <string name="no_map_apps">لا توجد تطبيقات خرائط مثبتة</string>
+    <string name="dismiss">تجاهل</string>
+    <string name="shared_pin">نقطة مشتركة</string>
+
+    <string name="target_google_maps">خرائط Google</string>
+    <string name="target_yandex_maps">خرائط ياندكس</string>
+    <string name="target_yandex_navigator">ملاح ياندكس</string>
+    <string name="target_radarbot">راداربوت</string>
+
+    <string name="language">اللغة</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="language_hint">لغة النظام تتبع جهازك. العربية تفعّل تخطيط اليمين لليسار.</string>
+
+    <string name="car_channel">قناة السيارة</string>
+    <string name="topic_label">الموضوع: %1$s</string>
+    <string name="show_pairing_qr">عرض رمز الاقتران (تطبيق أندرويد)</string>
+    <string name="reset_car_channel">إعادة تعيين قناة السيارة</string>
+    <string name="reset_car_channel_title">إعادة تعيين قناة السيارة؟</string>
+    <string name="reset_car_channel_body">ستتوقف اقترانات الهواتف القديمة. سيتم إنشاء موضوع ومفتاح تشفير جديدين.</string>
+    <string name="reset">إعادة تعيين</string>
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+
+    <string name="google_maps_section">خرائط Google</string>
+    <string name="maps_navigate">تنقّل</string>
+    <string name="maps_preview">معاينة (بحث جغرافي)</string>
+
+    <string name="pin_apps">تطبيقات النقطة</string>
+    <string name="pin_apps_hint">كل تطبيق ملاحة مدعوم ومُثبَّت يظهر كزر عادي على بطاقة النقطة.</string>
+    <string name="radarbot_package">حزمة راداربوت</string>
+    <string name="pick_radarbot">اختيار تطبيق راداربوت…</string>
+    <string name="installed_apps">التطبيقات المثبتة</string>
+
+    <string name="relay_server_url">عنوان خادم الترحيل</string>
+    <string name="ios_web_sender_url">رابط مرسل الويب / iOS (اختياري)</string>
+
+    <string name="pair_android_phone">اقتران هاتف أندرويد</string>
+    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة»، ثم امسح الرمز بكاميرا الهاتف.</string>
+</resources>

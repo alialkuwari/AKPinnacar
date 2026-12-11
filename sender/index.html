@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1b5e4a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Send to Car" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" href="icon-192.png" />
+  <title>Send to Car</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 1.25rem; max-width: 32rem; margin-inline: auto;
+      background: #f7f4ef; color: #1a1a1a; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+    .hint { font-size: 0.9rem; color: #555; margin: 0 0 1rem; line-height: 1.35; }
+    label { display: block; font-size: 0.85rem; margin: 0.75rem 0 0.25rem; color: #444; }
+    textarea, input { width: 100%; font-size: 1rem; padding: 0.6rem; border: 1px solid #ccc; border-radius: 8px; }
+    textarea { min-height: 6rem; resize: vertical; }
+    button { margin-top: 1rem; width: 100%; padding: 0.85rem; font-size: 1.05rem; border: 0; border-radius: 8px;
+      background: #1b5e4a; color: #fff; font-weight: 600; }
+    button:disabled { opacity: 0.5; }
+    #status { margin-top: 0.75rem; min-height: 1.25rem; font-size: 0.95rem; }
+    .ok { color: #0a7; } .warn { color: #b60; } .err { color: #c22; }
+    #install { display: none; margin: 0 0 1rem; padding: 0.75rem 0.9rem; border-radius: 10px;
+      background: #e6f0ec; font-size: 0.9rem; line-height: 1.35; }
+    #install.show { display: block; }
+  </style>
+</head>
+<body>
+  <h1>Send to Car</h1>
+  <p class="hint">WhatsApp → Share → <strong>Send to Car</strong> (after install). Or paste a map link below.</p>
+  <div id="install"></div>
+  <label for="text">Map link or coordinates</label>
+  <textarea id="text" placeholder="Paste Google Maps / Apple Maps link or lat, lon"></textarea>
+  <label for="label">Label (optional)</label>
+  <input id="label" type="text" maxlength="60" placeholder="e.g. Villaggio Mall" />
+  <label for="from">Your name (optional)</label>
+  <input id="from" type="text" maxlength="40" placeholder="e.g. Sara" />
+  <button id="send" type="button">Send</button>
+  <div id="status"></div>
+  <script>
+(function () {
+  const QUEUE_KEY = 'pinrouter_queue';
+  const CONFIG_KEY = 'pinrouter_config';
+  const FROM_KEY = 'pinrouter_from';
+  const MAX_AGE_MS = 2 * 60 * 60 * 1000;
+  const textEl = document.getElementById('text');
+  const labelEl = document.getElementById('label');
+  const fromEl = document.getElementById('from');
+  const sendBtn = document.getElementById('send');
+  const statusEl = document.getElementById('status');
+  const installEl = document.getElementById('install');
+
+  function setStatus(msg, cls) {
+    statusEl.textContent = msg;
+    statusEl.className = cls || '';
+  }
+
+  /** Pull the best map URL / coords out of WhatsApp-style shared blobs. */
+  function extractSharePayload(raw) {
+    const s = (raw || '').trim();
+    if (!s) return '';
+    const urls = s.match(/https?:\/\/[^\s<>"']+/gi) || [];
+    const prefer = urls.find(function (u) {
+      return /maps\.|goo\.gl|apple\.|waze\.|yandex\.|geo:|plus\.codes|here\.com|openstreetmap|2gis/i.test(u);
+    });
+    if (prefer) return prefer.replace(/[.,);]+$/, '');
+    if (urls.length) return urls[0].replace(/[.,);]+$/, '');
+    return s;
+  }
+
+  function parseFragmentConfig() {
+    const h = location.hash.replace(/^#/, '');
+    if (!h) return null;
+    const params = new URLSearchParams(h);
+    const t = params.get('t');
+    const k = params.get('k');
+    const s = params.get('s') || 'https://ntfy.sh';
+    if (!t || !k) return null;
+    return { topic: t, keyB64: k, server: s.replace(/\/$/, '') };
+  }
+
+  function loadConfig() {
+    const fromHash = parseFragmentConfig();
+    if (fromHash) {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(fromHash));
+      history.replaceState(null, '', location.pathname + location.search);
+      return fromHash;
+    }
+    try {
+      return JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** Share target / Shortcut / deep link: ?text=&url=&title=&auto=1 */
+  function ingestIncomingShare() {
+    const q = new URLSearchParams(location.search);
+    const title = (q.get('title') || '').trim();
+    const text = (q.get('text') || '').trim();
+    const url = (q.get('url') || '').trim();
+    const auto = q.get('auto') === '1' || q.get('auto') === 'true';
+    const combined = [text, url].filter(Boolean).join('\n');
+    const extracted = extractSharePayload(combined);
+    if (extracted) textEl.value = extracted;
+    if (title && !labelEl.value) labelEl.value = title.slice(0, 60);
+    if (extracted || title) {
+      history.replaceState(null, '', location.pathname);
+    }
+    return { auto: auto && !!extracted };
+  }
+
+  let config = loadConfig();
+  const incoming = ingestIncomingShare();
+
+  try {
+    const savedFrom = localStorage.getItem(FROM_KEY);
+    if (savedFrom && !fromEl.value) fromEl.value = savedFrom;
+  } catch (e) { /* ignore */ }
+
+  fromEl.addEventListener('change', function () {
+    try { localStorage.setItem(FROM_KEY, fromEl.value.trim()); } catch (e) { /* ignore */ }
+  });
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function bytesToB64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+  }
+
+  async function importKey(keyB64) {
+    const raw = b64ToBytes(keyB64);
+    if (raw.length !== 32) throw new Error('bad key');
+    return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt']);
+  }
+
+  async function encryptPayload(key, payload) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plain = new TextEncoder().encode(JSON.stringify(payload));
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, plain);
+    const combined = new Uint8Array(iv.length + cipher.byteLength);
+    combined.set(iv, 0);
+    combined.set(new Uint8Array(cipher), iv.length);
+    return bytesToB64(combined);
+  }
+
+  function newPayload(text, label, from) {
+    return {
+      v: 1,
+      id: crypto.randomUUID(),
+      text: text,
+      label: label || '',
+      from: from || '',
+      ts: Date.now()
+    };
+  }
+
+  async function publish(cfg, bodyB64) {
+    const url = cfg.server + '/' + encodeURIComponent(cfg.topic);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: bodyB64
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+  }
+
+  function loadQueue() {
+    try {
+      const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+      return Array.isArray(q) ? q : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveQueue(q) {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+  }
+
+  function pruneQueue(q) {
+    const now = Date.now();
+    return q.filter(function (item) { return now - item.ts < MAX_AGE_MS; });
+  }
+
+  async function sendOne(item, cfg) {
+    const key = await importKey(cfg.keyB64);
+    const bodyB64 = await encryptPayload(key, item.payload);
+    await publish(cfg, bodyB64);
+  }
+
+  async function flushQueue() {
+    if (!config) return;
+    let q = pruneQueue(loadQueue());
+    const remaining = [];
+    for (const item of q) {
+      try {
+        await sendOne(item, config);
+      } catch (e) {
+        remaining.push(item);
+      }
+    }
+    saveQueue(remaining);
+    if (remaining.length) setStatus('Queued (' + remaining.length + ')', 'warn');
+  }
+
+  async function onSend() {
+    if (!config) {
+      setStatus('Not paired — scan the car QR first', 'err');
+      return;
+    }
+    if (!window.isSecureContext) {
+      setStatus('Needs HTTPS (or localhost) for encryption', 'err');
+      return;
+    }
+    const text = extractSharePayload(textEl.value);
+    if (!text) {
+      setStatus('Paste a link or coordinates', 'err');
+      return;
+    }
+    textEl.value = text;
+    sendBtn.disabled = true;
+    setStatus('Sending…', '');
+    try { localStorage.setItem(FROM_KEY, fromEl.value.trim()); } catch (e) { /* ignore */ }
+    const payload = newPayload(text, labelEl.value.trim(), fromEl.value.trim());
+    const item = { ts: Date.now(), payload: payload };
+    try {
+      await sendOne(item, config);
+      setStatus('Sent ✓', 'ok');
+      textEl.value = '';
+    } catch (e) {
+      let q = pruneQueue(loadQueue());
+      q.push(item);
+      saveQueue(q);
+      setStatus('Queued (will retry when online)', 'warn');
+    }
+    sendBtn.disabled = false;
+  }
+
+  sendBtn.addEventListener('click', onSend);
+  window.addEventListener('online', flushQueue);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') flushQueue();
+  });
+
+  function showInstallHint() {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+    if (standalone) return;
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    if (isAndroid) {
+      installEl.innerHTML = '<strong>Android (WhatsApp share):</strong> Chrome menu → <em>Install app</em> / Add to Home screen. Then WhatsApp → Share → <em>Send to Car</em>.';
+      installEl.classList.add('show');
+    } else if (isIOS) {
+      installEl.innerHTML = '<strong>iPhone:</strong> Safari cannot receive WhatsApp shares into a web app. Use the one-time <em>Shortcuts</em> recipe in the docs, or Share → Shortcuts → Send to Car.';
+      installEl.classList.add('show');
+    }
+  }
+
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('./sw.js').catch(function () { /* ignore */ });
+  }
+
+  showInstallHint();
+
+  if (!config) {
+    setStatus('Scan the QR on the car head unit to pair', 'warn');
+  } else {
+    flushQueue().then(function () {
+      if (!statusEl.textContent) setStatus('Ready', 'ok');
+      if (incoming.auto) onSend();
+    });
+  }
+})();
+  </script>
+</body>
+</html>

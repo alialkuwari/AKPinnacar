@@ -1,0 +1,105 @@
+# PinRouter
+
+Android **head-unit** app that receives encrypted map pins over [ntfy](https://ntfy.sh) and opens Google Maps / Yandex with one tap.
+
+Android **phones** use a tiny companion app, **Send to Car**, in the system share sheet (WhatsApp → Share → Send to Car). No browser.
+
+## Build
+
+Requirements: Android SDK, JDK 17.
+
+```bash
+./gradlew assembleDebug
+```
+
+| APK | Path |
+|-----|------|
+| Head unit (PinRouter) | `app/build/outputs/apk/debug/app-debug.apk` |
+| Phone (Send to Car) | `send/build/outputs/apk/debug/send-debug.apk` |
+
+## Android phone → car (no browser)
+
+1. Install **Send to Car** on the phone: `adb install -r send/build/outputs/apk/debug/send-debug.apk`
+2. Install **PinRouter** on the HU; open Settings → **Show pairing QR (Android app)**.
+3. Scan the QR with the phone camera → opens Send to Car → **Paired ✓**.
+4. In WhatsApp (or Maps/Chrome): **Share** → **Send to Car** → toast **Sent to car ✓**.
+5. HU shows the pin card → tap Google Maps / Yandex / …
+
+Pairing uses a deep link `pinrouter://pair?t=…&k=…&s=…` (AES key never goes to a web server).
+
+## Sideload on the head unit
+
+1. Enable developer options and USB debugging.
+2. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+3. Open PinRouter once and grant notifications if asked.
+4. The relay listener starts on open and on boot.
+
+## Settings (HU)
+
+- **Reset car channel** — new topic and key; old phone pairings stop working.
+- **Google Maps** — Navigate or Preview.
+- **Radarbot** — pin-card button when installed. Default `com.vialsoft.radarbot_free`.
+- **H9 Yandex** — Automotive Navi `ru.yandex.yandexnavi.auto`, then phone Yandex packages.
+- Future nav apps: append a `NavAppSpec` in `Targets` — installed packages become chooser buttons automatically.
+
+### WhatsApp share (what we use)
+
+| User sees | Android intent | Our app |
+|-----------|----------------|---------|
+| **Share / Send to** | `ACTION_SEND` + `text/plain` | **Yes** — `ShareActivity` |
+| Open with | `ACTION_VIEW` | Only for pairing (`pinrouter://pair`) |
+
+Lab: open the **system Share sheet** (no `-n` component), then **Send to Car** → **Just once**:
+
+```powershell
+adb -s emulator-5562 shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://maps.google.com/?q=25.3,51.5"
+# then tap Send to Car / Just once on the phone emulator
+```
+
+Real phone: WhatsApp → Share → **Send to Car**.
+
+### When a pin arrives (HU)
+
+| HU state | What happens |
+|----------|----------------|
+| App open | Pin card updates in place (no extra notification) |
+| App in background / on Home | **System notification** (channel `pins`) **and** pin card is brought to the front |
+
+`RelayService` keeps listening while the UI is closed (foreground service + boot start).
+
+### Language / RTL
+
+Both **PinRouter** (HU) and **Send to Car** support:
+
+- **System default** (auto-detect device locale; Arabic → RTL)
+- **English**
+- **العربية** (full UI + RTL)
+
+Change under Settings (HU) or the language spinner (phone app).
+- **Relay server** — default `https://ntfy.sh`.
+- **iOS / web sender URL** — optional; Android does not need this.
+
+## Share on the head unit
+
+PinRouter also appears in the HU share sheet for plain text (links opened in the car browser).
+
+## Parser formats
+
+Offline extraction: `geo:`, Google, Apple, Yandex, Waze, OSM / OsmAnd, HERE, Magic Earth, Mapy.com, 2GIS, Plus Codes, DMS, raw pairs, Arabic-Indic digits. Short links are expanded over HTTPS for allowed hosts.
+
+## Tests
+
+```bash
+./gradlew :app:test
+```
+
+## Interactive lab
+
+```powershell
+.\gradlew.bat assembleDebug
+.\tools\lab\Start-PinRouterLab.ps1
+# on Phone AVD:
+adb -s emulator-5562 install -r send\build\outputs\apk\debug\send-debug.apk
+```
+
+See [tools/lab/README.md](tools/lab/README.md).
