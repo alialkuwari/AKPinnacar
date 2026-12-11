@@ -19,8 +19,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # v3 defaults to obsolete `tools` package (removed by Google).
+      # v4 installs platform-tools only; cmdline-tools already on PATH.
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
       - name: Gradle cache
         uses: gradle/actions/setup-gradle@v4
