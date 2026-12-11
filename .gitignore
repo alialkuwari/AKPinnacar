@@ -34,3 +34,8 @@ tools/*.class
 *.keystore
 *.jks
 keystore.properties
+
+# Skill / agent local noise
+.agents/**/__pycache__/
+.agents/**/*.pyc
+.gradle-run/

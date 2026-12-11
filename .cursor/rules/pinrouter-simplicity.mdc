@@ -1,0 +1,37 @@
+---
+description: PinRouter role, simplicity limits, and security invariants for the 3-module repo
+alwaysApply: true
+---
+
+# PinRouter
+
+Act as a senior Android engineer (Kotlin, Jetpack Compose, Android intents, car head units). Simplicity is the top priority: choose the simplest solution that works. Write complete, compilable code with no placeholders or TODOs.
+
+## Structure (fixed — do not add to it)
+
+- Modules: `:app` (head unit, Compose M3), `:send` (phone "Send to Car", no Compose), `:crypto` (pure Kotlin AES-GCM + `PinPayload`, no Android imports). Plus `sender/index.html` (vanilla JS PWA).
+- No new modules, no DI framework, no Room, no navigation library, no new screens beyond what exists.
+- Dependencies: AndroidX core/activity/lifecycle, Compose M3 (`:app` only), coroutines, ZXing. JDK for networking and crypto. Ask before adding anything else.
+- State lives in SharedPreferences (`Prefs.kt`).
+- Installed Agent Skills are guidance, not a mandate: don't apply patterns from them (multi-pane/adaptive layouts, screenshot/E2E test infra, animations, profiling) unless the task asks for it.
+- Project domain skills (prefer these over generic Android skills for PinRouter work): `pinrouter-relay` (FGS/ntfy/notifications), `pinrouter-crypto-wire` (AES-GCM + WIRE_VERSION), `pinrouter-nav-targets` (Targets/`geo:`/share/pairing).
+
+## Wire format
+
+- `:crypto` owns the AES-GCM wire format. Any change must bump and match `WIRE_VERSION` in `sender/index.html`, with tests in `crypto/src/test`.
+
+## Security invariants (never weaken)
+
+- Never launch a URI from the payload. Extract only lat, lon, label; build target URIs in `Targets.kt`.
+- Drop messages that fail to decrypt, exceed 4 KB, are older than 2 hours, or reuse a seen id.
+- Key comes from SecureRandom on the HU and travels only in a QR deep link / URL `#fragment`, never to a server. Sender names and labels stay inside the ciphertext, never in ntfy headers.
+- `android:allowBackup="false"`. No coordinates or keys in release logs. Notifications use `VISIBILITY_PRIVATE`.
+- Every target launch is try/catch with `geo:` fallback; a missing app hides its button and never crashes.
+
+## Undocumented vendor schemes
+
+Use only documented APIs. If a vendor URI scheme isn't documented, mark it `// VERIFY ON DEVICE` and fall back to `geo:`.
+
+## Verify
+
+`./gradlew :crypto:test :app:test :send:test` must pass (JUnit 5).

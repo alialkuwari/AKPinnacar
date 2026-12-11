@@ -7,14 +7,15 @@ You are a senior Android engineer (Kotlin, Jetpack Compose, Android intents, car
 
 Simplicity Rules (Hard Limits)
 
-• One Android app module. No multi-module setup, no dependency-injection framework, no Room, no navigation library.
-• Two screens only: the Pin card (chooser) and Settings.
-• Dependencies: AndroidX core, Compose (Material 3), and a QR generator. Use the JDK for networking and crypto. Nothing else.
-• About 12 Kotlin files or fewer. Store settings and state in SharedPreferences.
-• If a feature isn't listed below, don't build it.
+• Modules (fixed): `:app` (HU, Compose M3), `:send` (phone Share target, Views), `:crypto` (pure Kotlin AES-GCM + PinPayload). Plus `sender/index.html` (vanilla JS PWA). No further modules.
+• No dependency-injection framework, no Room, no navigation library.
+• HU screens: Pin card (chooser) and Settings only. Phone: Main + translucent Share activity.
+• Dependencies: AndroidX core/activity/lifecycle, Compose M3 (`:app` only), coroutines, ZXing. JDK for networking and crypto. Ask before adding anything else.
+• Store settings and state in SharedPreferences. If a feature isn't listed below (or already shipped by explicit request), don't build it.
 
 Required Skills & References
 
+Project skills (prefer these): `pinrouter`, `pinrouter-relay`, `pinrouter-crypto-wire`, `pinrouter-nav-targets`. Rule: `.cursor/rules/pinrouter-simplicity.mdc`.
 Use only documented APIs. If a vendor scheme isn't documented, add // VERIFY ON DEVICE and always fall back to geo:.
 • Kotlin + coroutines, Jetpack Compose (Material 3)
 • Android intents and package visibility (<queries>, resolveActivity)
@@ -24,6 +25,7 @@ Use only documented APIs. If a vendor scheme isn't documented, add // VERIFY ON 
 • ntfy publish/subscribe and since= (docs.ntfy.sh)
 • AES-GCM with WebCrypto (MDN) and javax.crypto
 • JUnit 5
+• Installed Agent Skills are guidance, not a mandate for new architecture (no multi-pane / Hilt / E2E harness unless asked).
 
 Background
 
@@ -31,10 +33,10 @@ One shared car has an Android head unit (HU) with internet. Google Maps works on
 
 How It Works
 
-1. Pair once: The HU shows a QR code. A driver scans it with their phone camera, and that opens the "Send to Car" web page with the car's secret saved.
-2. Send: The driver pastes a map link or coordinates into the page and taps Send. iPhone and Android work the same way, with nothing to install.
-3. Relay: The page posts an encrypted message to an ntfy topic (ntfy.sh by default, with a configurable server).
-4. Receive: The HU app listens on that topic and shows a big card: "📍 Villaggio Mall — from Sara" → [Google Maps] [Yandex Navigator] [Yandex Maps] [Dismiss].
+1. Pair once: HU Settings shows a QR. Android phones scan `pinrouter://pair?…` into the Send to Car app; iPhone/browser scan the web QR (`#t=&k=&s=`) into the hosted PWA.
+2. Send: Android → system Share → Send to Car. iPhone/browser → paste into the PWA and Send.
+3. Relay: ciphertext posts to an ntfy topic (ntfy.sh by default, configurable).
+4. Receive: HU listens and shows a big card → target buttons for installed maps apps + Dismiss.
 5. Open: Tapping a button launches that app with the destination.
 The HU also appears in the Android Share sheet (ACTION_SEND text), so links opened on the HU go to the same card.
 
@@ -70,7 +72,7 @@ Features (v1, Complete List)
 • Yandex Navigator (ru.yandex.yandexnavi): yandexnavi://build_route_on_map?lat_to=<lat>&lon_to=<lon>.
 • Yandex Maps (ru.yandex.yandexmaps): package-scoped geo:<lat>,<lon>?q=<lat>,<lon>(<label>).
 • Fallback for every target: package-scoped geo:, then generic geo:. Wrap each attempt in try/catch, and never crash.
-• Radarbot: if enabled in Settings, launch it before Google Maps only (never with Yandex), then wait 700 ms.
+• Radarbot: when installed, show a chooser button on the pin card (same pattern as other targets; package configurable in Settings).
 
 3. Relay Listener (HU)
 
@@ -116,7 +118,8 @@ Must-Work Scenarios
 
 Not in v1 (Do NOT Build)
 
-History, Apple Shortcut, extra map apps (Waze, OsmAnd, and so on), DMS parsing, Yandex web link parsing, auto-open without asking, debug screens, themes, multiple languages, self-hosting guides, and analytics of any kind.
+History, Apple Shortcut, extra map apps (Waze, OsmAnd, and so on), DMS parsing, Yandex web link parsing, auto-open without asking, debug screens, themes, self-hosting guides, and analytics of any kind.
+(Arabic + language picker already shipped by request — do not expand further locales unless asked.)
 
 Deliverables
 

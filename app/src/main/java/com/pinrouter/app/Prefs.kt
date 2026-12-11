@@ -28,7 +28,14 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putString(KEY_SERVER, value.trimEnd('/')).apply()
 
     var senderPageUrl: String
-        get() = prefs.getString(KEY_SENDER_URL, DEFAULT_SENDER_URL) ?: DEFAULT_SENDER_URL
+        get() {
+            val stored = prefs.getString(KEY_SENDER_URL, null)
+            val migrated = migrateSenderPageUrl(stored)
+            if (stored != null && stored != migrated) {
+                prefs.edit().putString(KEY_SENDER_URL, migrated).apply()
+            }
+            return migrated
+        }
         set(value) = prefs.edit().putString(KEY_SENDER_URL, value.trim()).apply()
 
     var mapsPreviewMode: Boolean
@@ -126,5 +133,20 @@ class Prefs(context: Context) {
         private const val KEY_LAST_MSG = "last_msg_id"
         private const val KEY_SEEN_IDS = "seen_ids"
         private const val MAX_SEEN = 200
+
+        /** Replace blank / placeholder host with the hosted PWA URL. */
+        fun migrateSenderPageUrl(stored: String?): String {
+            val trimmed = stored?.trim().orEmpty()
+            if (trimmed.isEmpty()) return DEFAULT_SENDER_URL
+            val host = try {
+                java.net.URI(trimmed).host?.lowercase().orEmpty()
+            } catch (_: Exception) {
+                return DEFAULT_SENDER_URL
+            }
+            if (host.isEmpty() || host == "example.com" || host.endsWith(".example.com")) {
+                return DEFAULT_SENDER_URL
+            }
+            return trimmed
+        }
     }
 }

@@ -14,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -32,5 +32,7 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Unit tests and debug assemble
-        run: ./gradlew :crypto:test :app:test :send:test assembleDebug --no-daemon
+      - name: Unit tests, debug + release assemble
+        # assembleRelease without keystore.properties produces an unsigned APK;
+        # still validates R8 minify. Do not upload secrets for signing in CI.
+        run: ./gradlew :crypto:test :app:test :send:test assembleDebug assembleRelease --no-daemon
