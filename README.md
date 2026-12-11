@@ -63,7 +63,11 @@ Without `keystore.properties`, `assembleRelease` still runs but the APK is **uns
 
 Pairing uses a deep link `pinrouter://pair?t=…&k=…&s=…` (AES key never goes to a web server).
 
-For **iOS / browser**, Settings → **Show web pairing QR** (URL fragment `#t=&k=&s=` for `sender/`). Prefer **Send to Car** on Android.
+For **iOS / browser**, use the hosted PWA:
+
+**https://alialkuwari.github.io/AKPinnacar/**
+
+On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Fresh installs default the sender URL to that Pages site. Prefer **Send to Car** on Android.
 
 ## Sideload on the head unit
 
@@ -80,7 +84,7 @@ For **iOS / browser**, Settings → **Show web pairing QR** (URL fragment `#t=&k
 - **H9 Yandex** — Automotive Navi `ru.yandex.yandexnavi.auto`, then phone Yandex packages.
 - Future nav apps: append a `NavAppSpec` in `Targets` — installed packages become chooser buttons automatically.
 - **Relay server** — default `https://ntfy.sh`.
-- **iOS / web sender URL** — optional; used by the web pairing QR.
+- **iOS / web sender URL** — defaults to GitHub Pages (`sender/` PWA); used by the web pairing QR.
 
 ### WhatsApp share (what we use)
 

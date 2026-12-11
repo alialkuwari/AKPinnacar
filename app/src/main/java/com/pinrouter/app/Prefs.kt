@@ -115,7 +115,8 @@ class Prefs(context: Context) {
         const val PREFS_NAME = "pinrouter"
         const val KEY_LANG = "app_language"
         const val DEFAULT_SERVER = "https://ntfy.sh"
-        const val DEFAULT_SENDER_URL = "https://example.com/pinrouter/index.html"
+        /** GitHub Pages deploy of sender/ (see .github/workflows/pages.yml). */
+        const val DEFAULT_SENDER_URL = "https://alialkuwari.github.io/AKPinnacar/"
         private const val KEY_TOPIC = "topic"
         private const val KEY_AES = "aes_key"
         private const val KEY_SERVER = "relay_server"
