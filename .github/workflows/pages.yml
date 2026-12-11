@@ -13,9 +13,10 @@ permissions:
   pages: write
   id-token: write
 
+# Don't cancel an in-flight deploy when a second trigger races (looks like a failed check).
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
