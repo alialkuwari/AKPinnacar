@@ -17,6 +17,11 @@
     <string name="no_map_apps">No map apps installed</string>
     <string name="dismiss">Dismiss</string>
     <string name="shared_pin">Shared pin</string>
+    <string name="from_share">Share</string>
+    <string name="from_link">Link</string>
+    <string name="show_web_pairing_qr">Show web pairing QR (iOS / browser)</string>
+    <string name="pair_web_title">Pair web / iOS sender</string>
+    <string name="pair_web_hint">Open this URL on iPhone Safari (or any browser), or scan the QR. Android phones should use Send to Car instead.</string>
 
     <string name="target_google_maps">Google Maps</string>
     <string name="target_yandex_maps">Yandex Maps</string>

@@ -1,0 +1,49 @@
+package com.pinrouter.send
+
+import com.pinrouter.crypto.Crypto
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class PublisherTest {
+
+    @Test
+    fun extractShareText_prefersMapUrlInWhatsAppNoise() {
+        val raw = """
+            Check this place!
+            https://maps.google.com/?q=25.3,51.5
+            Sent from WhatsApp
+        """.trimIndent()
+        assertEquals("https://maps.google.com/?q=25.3,51.5", Publisher.extractShareText(raw))
+    }
+
+    @Test
+    fun extractShareText_fallsBackToFirstUrl() {
+        val raw = "See https://example.com/page and more"
+        assertEquals("https://example.com/page", Publisher.extractShareText(raw))
+    }
+
+    @Test
+    fun extractShareText_plainTextWhenNoUrl() {
+        assertEquals("25.3, 51.5", Publisher.extractShareText("25.3, 51.5"))
+    }
+
+    @Test
+    fun encryptPayload_roundTripsViaSharedCrypto() {
+        val key = ByteArray(32) { it.toByte() }
+        val payload = Crypto.newPayload(
+            "https://maps.google.com/?q=1,2",
+            "Lab",
+            "Phone",
+            ts = 1_700_000_000_000L
+        )
+        val enc = Crypto.encrypt(key, payload)
+        val dec = Crypto.decryptAndValidate(key, enc, nowMs = 1_700_000_000_000L)
+        assertNotNull(dec)
+        assertEquals(payload.text, dec!!.text)
+        assertEquals("Lab", dec.label)
+        assertEquals("Phone", dec.from)
+        assertTrue(enc.isNotBlank())
+    }
+}

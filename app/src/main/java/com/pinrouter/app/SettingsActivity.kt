@@ -104,6 +104,7 @@ private fun SettingsScreen(
     var radarbotPkg by remember { mutableStateOf(prefs.radarbotPackage) }
     var language by remember { mutableStateOf(prefs.appLanguage) }
     var showQr by remember { mutableStateOf(false) }
+    var showWebQr by remember { mutableStateOf(false) }
     var pkgPickerFor by remember { mutableStateOf<String?>(null) }
     var resetConfirm by remember { mutableStateOf(false) }
     var channelVersion by remember { mutableStateOf(0) }
@@ -151,6 +152,10 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         Button(onClick = { showQr = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.show_pairing_qr))
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { showWebQr = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.show_web_pairing_qr))
         }
         Spacer(Modifier.height(8.dp))
         Button(
@@ -242,6 +247,36 @@ private fun SettingsScreen(
                             Image(
                                 bitmap = bitmap.asImageBitmap(),
                                 contentDescription = stringResource(R.string.show_pairing_qr),
+                                modifier = Modifier.size(260.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(url, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            )
+        }
+
+        if (showWebQr) {
+            val url = prefs.webPairingUrl()
+            AlertDialog(
+                onDismissRequest = { showWebQr = false },
+                confirmButton = {
+                    TextButton(onClick = { showWebQr = false }) { Text(stringResource(R.string.close)) }
+                },
+                title = { Text(stringResource(R.string.pair_web_title)) },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            stringResource(R.string.pair_web_hint),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val bitmap = remember(url, channelVersion, senderUrl) { qrBitmap(url) }
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = stringResource(R.string.show_web_pairing_qr),
                                 modifier = Modifier.size(260.dp)
                             )
                         }

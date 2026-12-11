@@ -147,7 +147,8 @@ object LinkExpander {
         return sb.toString()
     }
 
-    private fun isAllowedHost(host: String): Boolean {
+    /** Visible for unit tests — host allow-list for short-link expansion. */
+    fun isAllowedHost(host: String): Boolean {
         val h = host.lowercase(Locale.US)
         return SHORT_HOST_SUFFIXES.any { suffix ->
             h == suffix || h.endsWith(".$suffix")

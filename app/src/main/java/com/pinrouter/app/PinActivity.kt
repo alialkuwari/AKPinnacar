@@ -148,11 +148,11 @@ class PinActivity : ComponentActivity() {
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                if (text.isNotBlank()) applyIncoming(text, "", "Share")
+                if (text.isNotBlank()) applyIncoming(text, "", getString(R.string.from_share))
             }
             Intent.ACTION_VIEW -> {
                 val data = intent.dataString.orEmpty()
-                if (data.isNotBlank()) applyIncoming(data, "", "Link")
+                if (data.isNotBlank()) applyIncoming(data, "", getString(R.string.from_link))
             }
             else -> {
                 val text = intent.getStringExtra(RelayService.EXTRA_TEXT)

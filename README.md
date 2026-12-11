@@ -17,6 +17,33 @@ Requirements: Android SDK, JDK 17.
 | Head unit (PinRouter) | `app/build/outputs/apk/debug/app-debug.apk` |
 | Phone (Send to Car) | `send/build/outputs/apk/debug/send-debug.apk` |
 
+Shared AES-GCM wire format lives in the `:crypto` module (keep in sync with `sender/index.html` `WIRE_VERSION`).
+
+### Release build / signing
+
+Release builds enable R8 minify. Create a local keystore (never commit it):
+
+```bash
+keytool -genkey -v -keystore pinrouter.keystore -alias pinrouter -keyalg RSA -keysize 2048 -validity 10000
+```
+
+In `~/.gradle/gradle.properties` or a machine-local `keystore.properties` (gitignored):
+
+```properties
+PINROUTER_STORE_FILE=/absolute/path/pinrouter.keystore
+PINROUTER_STORE_PASSWORD=…
+PINROUTER_KEY_ALIAS=pinrouter
+PINROUTER_KEY_PASSWORD=…
+```
+
+Then:
+
+```bash
+./gradlew assembleRelease
+```
+
+Sideload on H9: `adb install -r app/build/outputs/apk/release/app-release.apk` (after configuring signing). Unsigned release APKs need a signing config in `app/build.gradle.kts` before Play/sideload use.
+
 ## Android phone → car (no browser)
 
 1. Install **Send to Car** on the phone: `adb install -r send/build/outputs/apk/debug/send-debug.apk`
@@ -26,6 +53,8 @@ Requirements: Android SDK, JDK 17.
 5. HU shows the pin card → tap Google Maps / Yandex / …
 
 Pairing uses a deep link `pinrouter://pair?t=…&k=…&s=…` (AES key never goes to a web server).
+
+For **iOS / browser**, Settings → **Show web pairing QR** (URL fragment `#t=&k=&s=` for `sender/`). Prefer **Send to Car** on Android.
 
 ## Sideload on the head unit
 
@@ -41,6 +70,8 @@ Pairing uses a deep link `pinrouter://pair?t=…&k=…&s=…` (AES key never goe
 - **Radarbot** — pin-card button when installed. Default `com.vialsoft.radarbot_free`.
 - **H9 Yandex** — Automotive Navi `ru.yandex.yandexnavi.auto`, then phone Yandex packages.
 - Future nav apps: append a `NavAppSpec` in `Targets` — installed packages become chooser buttons automatically.
+- **Relay server** — default `https://ntfy.sh`.
+- **iOS / web sender URL** — optional; used by the web pairing QR.
 
 ### WhatsApp share (what we use)
 
@@ -76,8 +107,6 @@ Both **PinRouter** (HU) and **Send to Car** support:
 - **العربية** (full UI + RTL)
 
 Change under Settings (HU) or the language spinner (phone app).
-- **Relay server** — default `https://ntfy.sh`.
-- **iOS / web sender URL** — optional; Android does not need this.
 
 ## Share on the head unit
 
@@ -90,8 +119,10 @@ Offline extraction: `geo:`, Google, Apple, Yandex, Waze, OSM / OsmAnd, HERE, Mag
 ## Tests
 
 ```bash
-./gradlew :app:test
+./gradlew :crypto:test :app:test :send:test
 ```
+
+CI runs the same on push/PR to `main` (see `.github/workflows/android.yml`).
 
 ## Interactive lab
 

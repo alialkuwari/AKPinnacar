@@ -155,9 +155,12 @@
     return bytesToB64(combined);
   }
 
+  // Wire format must stay in sync with :crypto Crypto.WIRE_VERSION (v1 AES-GCM JSON).
+  const WIRE_VERSION = 1;
+
   function newPayload(text, label, from) {
     return {
-      v: 1,
+      v: WIRE_VERSION,
       id: crypto.randomUUID(),
       text: text,
       label: label || '',

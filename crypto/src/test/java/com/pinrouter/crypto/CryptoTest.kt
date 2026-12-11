@@ -1,4 +1,4 @@
-package com.pinrouter.app
+package com.pinrouter.crypto
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -12,7 +12,12 @@ class CryptoTest {
 
     @Test
     fun roundTrip() {
-        val payload = Crypto.newPayload("https://maps.google.com/?q=1,2", "Test", "Sara", ts = 1_700_000_000_000L)
+        val payload = Crypto.newPayload(
+            "https://maps.google.com/?q=1,2",
+            "Test",
+            "Sara",
+            ts = 1_700_000_000_000L
+        )
         val enc = Crypto.encrypt(key, payload)
         val dec = Crypto.decryptAndValidate(
             key,
@@ -41,15 +46,26 @@ class CryptoTest {
     fun replayIdRejected() {
         val payload = Crypto.newPayload("text", "", "", ts = 1_700_000_000_000L)
         val enc = Crypto.encrypt(key, payload)
-        assertNotNull(Crypto.decryptAndValidate(key, enc, nowMs = 1_700_000_000_000L, alreadySeen = { false }))
-        assertNull(Crypto.decryptAndValidate(key, enc, nowMs = 1_700_000_000_000L, alreadySeen = { it == payload.id }))
+        assertNotNull(
+            Crypto.decryptAndValidate(key, enc, nowMs = 1_700_000_000_000L, alreadySeen = { false })
+        )
+        assertNull(
+            Crypto.decryptAndValidate(
+                key,
+                enc,
+                nowMs = 1_700_000_000_000L,
+                alreadySeen = { it == payload.id }
+            )
+        )
     }
 
     @Test
     fun tooOldRejected() {
         val payload = Crypto.newPayload("text", "", "", ts = 1_000_000_000_000L)
         val enc = Crypto.encrypt(key, payload)
-        assertNull(Crypto.decryptAndValidate(key, enc, nowMs = 1_000_000_000_000L + 3 * 60 * 60 * 1000L))
+        assertNull(
+            Crypto.decryptAndValidate(key, enc, nowMs = 1_000_000_000_000L + 3 * 60 * 60 * 1000L)
+        )
     }
 
     @Test

@@ -17,6 +17,11 @@
     <string name="no_map_apps">لا توجد تطبيقات خرائط مثبتة</string>
     <string name="dismiss">تجاهل</string>
     <string name="shared_pin">نقطة مشتركة</string>
+    <string name="from_share">مشاركة</string>
+    <string name="from_link">رابط</string>
+    <string name="show_web_pairing_qr">عرض رمز اقتران الويب (iOS / المتصفح)</string>
+    <string name="pair_web_title">اقتران مرسل الويب / iOS</string>
+    <string name="pair_web_hint">افتح هذا الرابط في Safari على الآيفون (أو أي متصفح)، أو امسح الرمز. هواتف أندرويد يُفضَّل أن تستخدم «أرسل إلى السيارة».</string>
 
     <string name="target_google_maps">خرائط Google</string>
     <string name="target_yandex_maps">خرائط ياندكس</string>

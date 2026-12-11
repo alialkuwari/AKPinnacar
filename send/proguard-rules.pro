@@ -1,1 +1,3 @@
-# Keep empty — minify off for debug/lab builds.
+-keep class com.pinrouter.crypto.** { *; }
+-keep class com.pinrouter.send.ShareActivity { *; }
+-keep class com.pinrouter.send.MainActivity { *; }

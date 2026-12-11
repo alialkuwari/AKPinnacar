@@ -65,19 +65,40 @@ class Prefs(context: Context) {
         private const val KEY_SERVER = "relay_server"
         private const val KEY_FROM = "from_name"
 
-        fun parsePairingUri(uri: Uri): Triple<String, String, String>? {
+        fun parsePairingUri(uri: Uri): Triple<String, String, String>? =
+            parsePairingLink(uri.toString())
+
+        /** JVM-safe pairing parser (unit tests + deep links). */
+        fun parsePairingLink(link: String): Triple<String, String, String>? {
+            val uri = try {
+                java.net.URI(link.trim())
+            } catch (_: Exception) {
+                return null
+            }
             if (uri.scheme != "pinrouter" || uri.host != "pair") return null
-            val topic = uri.getQueryParameter("t")?.trim().orEmpty()
-            val key = uri.getQueryParameter("k")?.trim().orEmpty()
-            val server = (uri.getQueryParameter("s") ?: DEFAULT_SERVER).trim().trimEnd('/')
+            val q = parseQuery(uri.rawQuery)
+            val topic = q["t"]?.trim().orEmpty()
+            val key = q["k"]?.trim().orEmpty()
+            val server = (q["s"] ?: DEFAULT_SERVER).trim().trimEnd('/')
             if (topic.isBlank() || key.isBlank()) return null
             val keyBytes = try {
-                Base64.decode(key, Base64.DEFAULT)
+                java.util.Base64.getDecoder().decode(key)
             } catch (_: Exception) {
                 return null
             }
             if (keyBytes.size != 32) return null
             return Triple(topic, key, server.ifBlank { DEFAULT_SERVER })
+        }
+
+        private fun parseQuery(raw: String?): Map<String, String> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return raw.split('&').mapNotNull { part ->
+                val i = part.indexOf('=')
+                if (i <= 0) return@mapNotNull null
+                val name = java.net.URLDecoder.decode(part.substring(0, i), Charsets.UTF_8)
+                val value = java.net.URLDecoder.decode(part.substring(i + 1), Charsets.UTF_8)
+                name to value
+            }.toMap()
         }
     }
 }

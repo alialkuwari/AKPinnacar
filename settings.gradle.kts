@@ -15,5 +15,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PinRouter"
+include(":crypto")
 include(":app")
 include(":send")
