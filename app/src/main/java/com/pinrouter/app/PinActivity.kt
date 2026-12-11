@@ -65,7 +65,11 @@ class PinActivity : ComponentActivity() {
             applyIncoming(
                 text = intent.getStringExtra(RelayService.EXTRA_TEXT).orEmpty(),
                 label = intent.getStringExtra(RelayService.EXTRA_LABEL).orEmpty(),
-                from = intent.getStringExtra(RelayService.EXTRA_FROM).orEmpty()
+                from = intent.getStringExtra(RelayService.EXTRA_FROM).orEmpty(),
+                deviceId = intent.getStringExtra(RelayService.EXTRA_DEVICE_ID).orEmpty(),
+                deviceStatus = DeviceStatus.fromWire(
+                    intent.getStringExtra(RelayService.EXTRA_DEVICE_STATUS)
+                )
             )
         }
     }
@@ -95,6 +99,8 @@ class PinActivity : ComponentActivity() {
                             status = status,
                             onOpen = { id -> openTarget(id) },
                             onDismiss = { dismissPin() },
+                            onApprove = { approveDevice() },
+                            onBlock = { blockDevice() },
                             onSettings = {
                                 startActivity(Intent(this, SettingsActivity::class.java))
                             }
@@ -148,11 +154,15 @@ class PinActivity : ComponentActivity() {
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                if (text.isNotBlank()) applyIncoming(text, "", getString(R.string.from_share))
+                if (text.isNotBlank()) {
+                    applyIncoming(text, "", getString(R.string.from_share), "", DeviceStatus.ALLOWED)
+                }
             }
             Intent.ACTION_VIEW -> {
                 val data = intent.dataString.orEmpty()
-                if (data.isNotBlank()) applyIncoming(data, "", getString(R.string.from_link))
+                if (data.isNotBlank()) {
+                    applyIncoming(data, "", getString(R.string.from_link), "", DeviceStatus.ALLOWED)
+                }
             }
             else -> {
                 val text = intent.getStringExtra(RelayService.EXTRA_TEXT)
@@ -160,14 +170,24 @@ class PinActivity : ComponentActivity() {
                     applyIncoming(
                         text = text,
                         label = intent.getStringExtra(RelayService.EXTRA_LABEL).orEmpty(),
-                        from = intent.getStringExtra(RelayService.EXTRA_FROM).orEmpty()
+                        from = intent.getStringExtra(RelayService.EXTRA_FROM).orEmpty(),
+                        deviceId = intent.getStringExtra(RelayService.EXTRA_DEVICE_ID).orEmpty(),
+                        deviceStatus = DeviceStatus.fromWire(
+                            intent.getStringExtra(RelayService.EXTRA_DEVICE_STATUS)
+                        )
                     )
                 }
             }
         }
     }
 
-    private fun applyIncoming(text: String, label: String, from: String) {
+    private fun applyIncoming(
+        text: String,
+        label: String,
+        from: String,
+        deviceId: String,
+        deviceStatus: DeviceStatus
+    ) {
         status = getString(R.string.resolving)
         parseJob?.cancel()
         parseJob = CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -178,8 +198,16 @@ class PinActivity : ComponentActivity() {
                     Parser.parse(text, label.ifBlank { null })
                 }
             }
-            pinState = UiPin(parsed = parsed, from = from, raw = text)
-            status = if (parsed.hasCoordinates) {
+            pinState = UiPin(
+                parsed = parsed,
+                from = from,
+                raw = text,
+                deviceId = deviceId,
+                deviceStatus = deviceStatus
+            )
+            status = if (deviceStatus == DeviceStatus.PENDING) {
+                getString(R.string.device_pending_status)
+            } else if (parsed.hasCoordinates) {
                 getString(R.string.ready)
             } else {
                 getString(R.string.place_search, parsed.label)
@@ -187,10 +215,30 @@ class PinActivity : ComponentActivity() {
         }
     }
 
+    private fun approveDevice() {
+        val pin = pinState ?: return
+        if (pin.deviceId.isBlank()) return
+        prefs.upsertDevice(pin.deviceId, pin.from.ifBlank { pin.deviceId }, DeviceStatus.ALLOWED)
+        pinState = pin.copy(deviceStatus = DeviceStatus.ALLOWED)
+        status = if (pin.parsed.hasCoordinates) {
+            getString(R.string.ready)
+        } else {
+            getString(R.string.place_search, pin.parsed.label)
+        }
+    }
+
+    private fun blockDevice() {
+        val pin = pinState ?: return
+        if (pin.deviceId.isNotBlank()) {
+            prefs.upsertDevice(pin.deviceId, pin.from.ifBlank { pin.deviceId }, DeviceStatus.BLOCKED)
+        }
+        dismissPin()
+    }
+
     private fun openTarget(targetId: String) {
         val pin = pinState ?: return
+        if (pin.deviceStatus == DeviceStatus.PENDING) return
         if (!pin.parsed.hasCoordinates) {
-            // place-name fallback — only geo search, never payload URI
             try {
                 val intent = Intent(Intent.ACTION_VIEW, Targets.placeSearchUri(pin.parsed.label))
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -220,7 +268,9 @@ class PinActivity : ComponentActivity() {
 data class UiPin(
     val parsed: ParsedPin,
     val from: String,
-    val raw: String
+    val raw: String,
+    val deviceId: String = "",
+    val deviceStatus: DeviceStatus = DeviceStatus.ALLOWED
 )
 
 @Composable
@@ -230,6 +280,8 @@ private fun PinScreen(
     status: String,
     onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
+    onApprove: () -> Unit,
+    onBlock: () -> Unit,
     onSettings: () -> Unit
 ) {
     val context = LocalContext.current
@@ -277,23 +329,39 @@ private fun PinScreen(
                     textAlign = TextAlign.Center
                 )
             }
-            Spacer(Modifier.height(32.dp))
-            targets.forEach { target ->
-                Button(
-                    onClick = { onOpen(target.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                ) {
-                    Text(target.label, fontSize = 20.sp)
+            Spacer(Modifier.height(24.dp))
+            if (pin.deviceStatus == DeviceStatus.PENDING) {
+                Text(
+                    text = stringResource(R.string.device_pending_prompt, pin.from.ifBlank { pin.deviceId }),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onApprove, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.device_approve), fontSize = 20.sp)
                 }
-            }
-            if (targets.isEmpty()) {
-                Text(stringResource(R.string.no_map_apps), textAlign = TextAlign.Center)
-            }
-            Spacer(Modifier.height(16.dp))
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.dismiss), fontSize = 18.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.device_block), fontSize = 18.sp)
+                }
+            } else {
+                targets.forEach { target ->
+                    Button(
+                        onClick = { onOpen(target.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                    ) {
+                        Text(target.label, fontSize = 20.sp)
+                    }
+                }
+                if (targets.isEmpty()) {
+                    Text(stringResource(R.string.no_map_apps), textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.dismiss), fontSize = 18.sp)
+                }
             }
         }
     }

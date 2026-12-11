@@ -7,3 +7,7 @@
 
 # Keep pin crypto wire types if reflected
 -keep class com.pinrouter.crypto.** { *; }
+
+# EncryptedSharedPreferences / Tink
+-keep class androidx.security.crypto.** { *; }
+-keep class com.google.crypto.tink.** { *; }

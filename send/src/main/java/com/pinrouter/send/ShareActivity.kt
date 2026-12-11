@@ -9,7 +9,7 @@ import java.util.concurrent.Executors
 
 /**
  * System share target: WhatsApp / Maps / Browser → Share → Send to Car.
- * Encrypts and posts to ntfy, then closes. No browser.
+ * Encrypts and posts (local and/or ntfy), then closes.
  */
 class ShareActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
@@ -41,19 +41,14 @@ class ShareActivity : ComponentActivity() {
 
         Toast.makeText(this, R.string.sending, Toast.LENGTH_SHORT).show()
         io.execute {
+            Publisher.flushQueue(prefs)
             val result = Publisher.encryptAndPublish(prefs, text)
             runOnUiThread {
                 if (result.isSuccess) {
                     Toast.makeText(this, R.string.sent_ok, Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(
-                        this,
-                        getString(
-                            R.string.send_failed,
-                            result.exceptionOrNull()?.message ?: "error"
-                        ),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    prefs.enqueue(text, "")
+                    Toast.makeText(this, R.string.send_queued, Toast.LENGTH_LONG).show()
                 }
                 finish()
             }

@@ -9,7 +9,7 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -17,6 +17,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,13 +32,16 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class RelayService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var prefs: Prefs
     private var listenJob: Job? = null
     private val reconnectNow = AtomicBoolean(false)
+    private val activeConnection = AtomicReference<HttpURLConnection?>(null)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var localServer: LocalPinServer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,22 +50,62 @@ class RelayService : Service() {
         prefs = Prefs(this)
         ensureChannels()
         registerNetworkCallback()
-        startForeground(NOTIF_SERVICE, buildServiceNotification())
+        promoteForeground()
+        syncLocalServer()
         startListening()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_REFRESH_LOCAL -> {
+                syncLocalServer()
+                return START_STICKY
+            }
         }
-        startForeground(NOTIF_SERVICE, buildServiceNotification())
+        promoteForeground()
+        syncLocalServer()
         if (listenJob?.isActive != true) startListening()
         return START_STICKY
     }
 
+    private fun promoteForeground() {
+        ServiceCompat.startForeground(
+            this,
+            NOTIF_SERVICE,
+            buildServiceNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        )
+    }
+
+    private fun abortListenConnection() {
+        try {
+            activeConnection.getAndSet(null)?.disconnect()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun syncLocalServer() {
+        localServer?.stop()
+        localServer = null
+        val mode = prefs.deliveryMode
+        val needLocal = mode == DeliveryMode.LOCAL || mode == DeliveryMode.AUTO
+        if (!needLocal) return
+        val server = LocalPinServer(prefs.localPort) { body ->
+            ingestCiphertext(body)
+        }
+        localServer = server
+        server.start()
+    }
+
     override fun onDestroy() {
         listenJob?.cancel()
+        abortListenConnection()
+        localServer?.stop()
+        localServer = null
         unregisterNetworkCallback()
         scope.cancel()
         super.onDestroy()
@@ -72,6 +116,18 @@ class RelayService : Service() {
         listenJob = scope.launch {
             var backoffMs = 1_000L
             while (isActive) {
+                val mode = prefs.deliveryMode
+                if (mode == DeliveryMode.LOCAL) {
+                    // Local-only: do not poll ntfy; sleep and re-check mode / reconnect.
+                    var waited = 0L
+                    while (waited < 5_000L && isActive) {
+                        if (reconnectNow.compareAndSet(true, false)) break
+                        if (prefs.deliveryMode != DeliveryMode.LOCAL) break
+                        delay(200L)
+                        waited += 200L
+                    }
+                    continue
+                }
                 try {
                     listenOnce()
                     backoffMs = 1_000L
@@ -100,10 +156,11 @@ class RelayService : Service() {
         }
         val connection = (URL(path).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
-            readTimeout = 0 // long poll / stream
+            readTimeout = 0
             requestMethod = "GET"
             setRequestProperty("Accept", "application/x-ndjson, application/json")
         }
+        activeConnection.set(connection)
         try {
             val code = connection.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
@@ -115,6 +172,7 @@ class RelayService : Service() {
                 }
             }
         } finally {
+            activeConnection.compareAndSet(connection, null)
             connection.disconnect()
         }
     }
@@ -131,8 +189,12 @@ class RelayService : Service() {
         if (id.isNotBlank()) prefs.lastMessageId = id
 
         val body = obj.optString("message", obj.optString("body", ""))
+        ingestCiphertext(body)
+    }
+
+    private fun ingestCiphertext(body: String) {
         if (body.isBlank()) return
-        if (body.toByteArray(Charsets.UTF_8).size > 4 * 1024) return
+        if (body.toByteArray(Charsets.UTF_8).size > Crypto.MAX_CIPHERTEXT_BYTES * 2) return
 
         val payload = Crypto.decryptAndValidate(
             key = prefs.keyBytes(),
@@ -141,30 +203,41 @@ class RelayService : Service() {
         ) ?: return
 
         prefs.markSeenId(payload.id)
-        deliverPin(payload)
+
+        val deviceId = payload.deviceId.ifBlank { PinPayload.DEVICE_WEB }
+        val label = payload.from.ifBlank { deviceId }
+        when (prefs.deviceStatus(deviceId)) {
+            DeviceStatus.BLOCKED -> return
+            DeviceStatus.ALLOWED -> deliverPin(payload, DeviceStatus.ALLOWED)
+            DeviceStatus.PENDING -> deliverPin(payload, DeviceStatus.PENDING)
+            null -> {
+                prefs.upsertDevice(deviceId, label, DeviceStatus.PENDING)
+                deliverPin(payload, DeviceStatus.PENDING)
+            }
+        }
     }
 
-    private fun deliverPin(payload: PinPayload) {
+    private fun deliverPin(payload: PinPayload, deviceStatus: DeviceStatus) {
+        val deviceId = payload.deviceId.ifBlank { PinPayload.DEVICE_WEB }
         val intent = Intent(ACTION_PIN).apply {
             setPackage(packageName)
             putExtra(EXTRA_TEXT, payload.text)
             putExtra(EXTRA_LABEL, payload.label)
             putExtra(EXTRA_FROM, payload.from)
             putExtra(EXTRA_ID, payload.id)
+            putExtra(EXTRA_DEVICE_ID, deviceId)
+            putExtra(EXTRA_DEVICE_STATUS, deviceStatus.wire)
         }
         sendBroadcast(intent)
 
-        if (PinActivity.isInForeground) {
-            // Card updates via broadcast only — no duplicate notification.
-            return
-        }
+        if (PinActivity.isInForeground) return
 
-        // Background: heads-up notification + bring pin card to the front (car HU).
-        showPinNotification(payload)
-        bringPinUiToFront(payload)
+        showPinNotification(payload, deviceStatus)
+        bringPinUiToFront(payload, deviceStatus)
     }
 
-    private fun pinOpenIntent(payload: PinPayload): Intent {
+    private fun pinOpenIntent(payload: PinPayload, deviceStatus: DeviceStatus): Intent {
+        val deviceId = payload.deviceId.ifBlank { PinPayload.DEVICE_WEB }
         return Intent(this, PinActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -172,15 +245,16 @@ class RelayService : Service() {
             putExtra(EXTRA_LABEL, payload.label)
             putExtra(EXTRA_FROM, payload.from)
             putExtra(EXTRA_ID, payload.id)
+            putExtra(EXTRA_DEVICE_ID, deviceId)
+            putExtra(EXTRA_DEVICE_STATUS, deviceStatus.wire)
         }
     }
 
-    private fun bringPinUiToFront(payload: PinPayload) {
-        // Prefer PendingIntent.send — allowed background start mode on API 34+.
+    private fun bringPinUiToFront(payload: PinPayload, deviceStatus: DeviceStatus) {
         val pi = PendingIntent.getActivity(
             this,
             payload.id.hashCode() xor 0x51,
-            pinOpenIntent(payload),
+            pinOpenIntent(payload, deviceStatus),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {
@@ -194,26 +268,29 @@ class RelayService : Service() {
             }
         } catch (_: Exception) {
             try {
-                startActivity(pinOpenIntent(payload))
+                startActivity(pinOpenIntent(payload, deviceStatus))
             } catch (_: Exception) {
-                // Notification remains the fallback.
             }
         }
     }
 
-    private fun showPinNotification(payload: PinPayload) {
-        val open = pinOpenIntent(payload)
+    private fun showPinNotification(payload: PinPayload, deviceStatus: DeviceStatus) {
+        val open = pinOpenIntent(payload, deviceStatus)
         val pi = PendingIntent.getActivity(
             this, payload.id.hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val title = payload.label.ifBlank { getString(R.string.notification_new_pin) }
+        val title = if (deviceStatus == DeviceStatus.PENDING) {
+            getString(R.string.notification_new_device)
+        } else {
+            payload.label.ifBlank { getString(R.string.notification_new_pin) }
+        }
         val text = if (payload.from.isNotBlank()) {
             getString(R.string.notification_from, payload.from)
         } else {
             getString(R.string.notification_tap_to_open)
         }
-        val builder = NotificationCompat.Builder(this, CHANNEL_PINS)
+        val notification = NotificationCompat.Builder(this, CHANNEL_PINS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)
@@ -224,9 +301,9 @@ class RelayService : Service() {
             .setDefaults(Notification.DEFAULT_ALL)
             .setContentIntent(pi)
             .setFullScreenIntent(pi, true)
-        val notification = builder.build()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(NOTIF_PIN_BASE + (payload.id.hashCode() and 0xFFFF), notification)
+            .build()
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIF_PIN_BASE + (payload.id.hashCode() and 0xFFFF), notification)
     }
 
     private fun ensureChannels() {
@@ -262,6 +339,17 @@ class RelayService : Service() {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 reconnectNow.set(true)
+                abortListenConnection()
+            }
+
+            override fun onLost(network: Network) {
+                reconnectNow.set(true)
+                abortListenConnection()
+            }
+
+            override fun onUnavailable() {
+                reconnectNow.set(true)
+                abortListenConnection()
             }
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
@@ -291,10 +379,13 @@ class RelayService : Service() {
     companion object {
         const val ACTION_PIN = "com.pinrouter.app.ACTION_PIN"
         const val ACTION_STOP = "com.pinrouter.app.ACTION_STOP"
+        const val ACTION_REFRESH_LOCAL = "com.pinrouter.app.ACTION_REFRESH_LOCAL"
         const val EXTRA_TEXT = "text"
         const val EXTRA_LABEL = "label"
         const val EXTRA_FROM = "from"
         const val EXTRA_ID = "id"
+        const val EXTRA_DEVICE_ID = "device_id"
+        const val EXTRA_DEVICE_STATUS = "device_status"
 
         private const val CHANNEL_SERVICE = "relay"
         private const val CHANNEL_PINS = "pins"
@@ -303,6 +394,15 @@ class RelayService : Service() {
 
         fun start(context: Context) {
             val intent = Intent(context, RelayService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun refreshLocal(context: Context) {
+            val intent = Intent(context, RelayService::class.java).setAction(ACTION_REFRESH_LOCAL)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

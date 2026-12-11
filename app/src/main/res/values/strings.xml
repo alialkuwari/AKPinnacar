@@ -5,6 +5,7 @@
     <string name="channel_service">Relay listener</string>
     <string name="notification_listening">Listening for pins…</string>
     <string name="notification_new_pin">New pin</string>
+    <string name="notification_new_device">New device wants to send</string>
     <string name="notification_from">from %1$s</string>
     <string name="notification_tap_to_open">Tap to open</string>
 
@@ -34,15 +35,32 @@
     <string name="language_arabic">العربية</string>
     <string name="language_hint">System follows the device language. Arabic enables RTL layout.</string>
 
+    <string name="delivery_mode">Delivery mode</string>
+    <string name="delivery_mode_hint">Online uses ntfy. Local uses car Wi‑Fi only (Android Send). Auto tries local first, then ntfy.</string>
+    <string name="mode_online">Online (ntfy)</string>
+    <string name="mode_local">Local Wi‑Fi only</string>
+    <string name="mode_auto">Auto (local then online)</string>
+    <string name="local_url_status">LAN URL: %1$s</string>
+
     <string name="car_channel">Car channel</string>
     <string name="topic_label">Topic: %1$s</string>
     <string name="show_pairing_qr">Show pairing QR (Android app)</string>
+    <string name="pairing_pin_display">PIN: %1$s</string>
     <string name="reset_car_channel">Reset car channel</string>
     <string name="reset_car_channel_title">Reset car channel?</string>
     <string name="reset_car_channel_body">Old phone pairings stop working. A new topic and encryption key are created.</string>
     <string name="reset">Reset</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
+
+    <string name="paired_devices">Paired devices</string>
+    <string name="paired_devices_hint">First pin from a new phone needs Approve. Revoke blocks that device without resetting the whole channel.</string>
+    <string name="no_devices">No devices yet</string>
+    <string name="device_approve">Approve</string>
+    <string name="device_block">Block</string>
+    <string name="device_revoke">Revoke</string>
+    <string name="device_pending_status">Waiting for device approval…</string>
+    <string name="device_pending_prompt">Allow pins from %1$s?</string>
 
     <string name="google_maps_section">Google Maps</string>
     <string name="maps_navigate">Navigate</string>
@@ -51,12 +69,10 @@
     <string name="pin_apps">Pin apps</string>
     <string name="pin_apps_hint">Each supported nav app that is installed shows as a normal pin-card button.</string>
     <string name="radarbot_package">Radarbot package</string>
-    <string name="pick_radarbot">Pick Radarbot app…</string>
-    <string name="installed_apps">Installed apps</string>
 
     <string name="relay_server_url">Relay server URL</string>
     <string name="ios_web_sender_url">iOS / web sender URL (optional)</string>
 
     <string name="pair_android_phone">Pair Android phone</string>
-    <string name="pair_qr_hint">Install Send to Car, then scan with the phone camera.</string>
+    <string name="pair_qr_hint">Install Send to Car, scan with the phone camera, then enter this PIN on the phone.</string>
 </resources>

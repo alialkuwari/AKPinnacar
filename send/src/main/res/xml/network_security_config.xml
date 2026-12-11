@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ntfy uses HTTPS. Cleartext is permitted so Auto/Local mode can POST to the HU
+  over private LAN HTTP (ciphertext is still AES-GCM end-to-end).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

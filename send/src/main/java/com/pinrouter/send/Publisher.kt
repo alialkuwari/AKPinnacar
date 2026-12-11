@@ -31,14 +31,69 @@ object Publisher {
     ): Result<Unit> {
         val topic = prefs.topic ?: return Result.failure(IllegalStateException("Not paired"))
         val key = prefs.keyBytes() ?: return Result.failure(IllegalStateException("Bad key"))
-        val payload = Crypto.newPayload(text, label, prefs.fromName)
+        val payload = Crypto.newPayload(text, label, prefs.fromName, prefs.deviceId)
         val body = Crypto.encrypt(key, payload)
-        return post(prefs.relayServer, topic, body)
+        if (body.toByteArray(Charsets.UTF_8).size > Crypto.MAX_CIPHERTEXT_BYTES * 2) {
+            // Base64 expands ~4/3; reject absurd sizes early
+            return Result.failure(IllegalStateException("too_large"))
+        }
+        return publishBody(prefs, topic, body)
     }
 
-    private fun post(server: String, topic: String, bodyB64: String): Result<Unit> {
+    fun publishBody(prefs: Prefs, topic: String, bodyB64: String): Result<Unit> {
+        val mode = prefs.deliveryMode
+        val local = prefs.localUrl
+        return when (mode) {
+            DeliveryMode.ONLINE -> postNtfy(prefs.relayServer, topic, bodyB64)
+            DeliveryMode.LOCAL -> {
+                if (local.isBlank()) Result.failure(IllegalStateException("no_local"))
+                else postLocal(local, bodyB64)
+            }
+            DeliveryMode.AUTO -> {
+                if (local.isNotBlank()) {
+                    val localResult = postLocal(local, bodyB64)
+                    if (localResult.isSuccess) return localResult
+                }
+                postNtfy(prefs.relayServer, topic, bodyB64)
+            }
+        }
+    }
+
+    fun flushQueue(prefs: Prefs): Int {
+        if (!prefs.isPaired) return 0
+        val remaining = mutableListOf<QueuedPin>()
+        var sent = 0
+        for (item in prefs.loadQueue()) {
+            val result = encryptAndPublish(prefs, item.text, item.label)
+            if (result.isSuccess) sent++ else remaining.add(item)
+        }
+        prefs.saveQueue(remaining)
+        return sent
+    }
+
+    private fun postLocal(baseUrl: String, bodyB64: String): Result<Unit> {
         return try {
-            val url = URL("${server.trimEnd('/')}/${topic}")
+            val url = URL("${baseUrl.trimEnd('/')}/pin")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 2_500
+                readTimeout = 4_000
+                doOutput = true
+                setRequestProperty("Content-Type", "text/plain; charset=utf-8")
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(bodyB64) }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code in 200..299) Result.success(Unit)
+            else Result.failure(IllegalStateException("local_http_$code"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun postNtfy(server: String, topic: String, bodyB64: String): Result<Unit> {
+        return try {
+            val url = URL("${server.trimEnd('/')}/$topic")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10_000

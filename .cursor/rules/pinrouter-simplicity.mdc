@@ -24,7 +24,9 @@ Act as a senior Android engineer (Kotlin, Jetpack Compose, Android intents, car 
 
 - Never launch a URI from the payload. Extract only lat, lon, label; build target URIs in `Targets.kt`.
 - Drop messages that fail to decrypt, exceed 4 KB, are older than 2 hours, or reuse a seen id.
-- Key comes from SecureRandom on the HU and travels only in a QR deep link / URL `#fragment`, never to a server. Sender names and labels stay inside the ciphertext, never in ntfy headers.
+- Key comes from SecureRandom on the HU and travels only in a QR deep link / URL `#fragment` (with Android PIN `ph`), never to a server. Store AES keys in EncryptedSharedPreferences. Sender names and labels stay inside the ciphertext, never in ntfy headers.
+- Device allowlist: first pin from a new `deviceId` requires HU Approve; Block/Revoke supported.
+- Delivery modes: online (ntfy), local LAN `POST /pin` (Android Send), or auto. No new Gradle modules for the local server (JDK `ServerSocket`).
 - `android:allowBackup="false"`. No coordinates or keys in release logs. Notifications use `VISIBILITY_PRIVATE`.
 - Every target launch is try/catch with `geo:` fallback; a missing app hides its button and never crashes.
 

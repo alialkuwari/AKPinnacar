@@ -2,6 +2,7 @@ package com.pinrouter.crypto
 
 import org.json.JSONObject
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 import javax.crypto.Cipher
@@ -9,14 +10,14 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Wire format v1 (keep in sync with sender/index.html):
- * JSON {v,id,text,label,from,ts} → AES-256-GCM → Base64(IV ‖ ciphertext ‖ tag)
+ * Wire format v2 (keep in sync with sender/index.html):
+ * JSON {v,id,text,label,from,ts,deviceId} → AES-256-GCM → Base64(IV ‖ ciphertext ‖ tag)
  */
 object Crypto {
-    const val WIRE_VERSION = 1
+    const val WIRE_VERSION = 2
     private const val GCM_IV_LENGTH = 12
     private const val GCM_TAG_BITS = 128
-    private const val MAX_CIPHERTEXT_BYTES = 4 * 1024
+    const val MAX_CIPHERTEXT_BYTES = 4 * 1024
     private const val MAX_AGE_MS = 2L * 60L * 60L * 1000L
 
     fun encrypt(key: ByteArray, payload: PinPayload): String {
@@ -28,6 +29,7 @@ object Crypto {
             .put("label", payload.label)
             .put("from", payload.from)
             .put("ts", payload.ts)
+            .put("deviceId", payload.deviceId)
             .toString()
             .toByteArray(Charsets.UTF_8)
 
@@ -75,7 +77,8 @@ object Crypto {
                 text = obj.optString("text", ""),
                 label = obj.optString("label", ""),
                 from = obj.optString("from", ""),
-                ts = obj.optLong("ts", 0L)
+                ts = obj.optLong("ts", 0L),
+                deviceId = obj.optString("deviceId", "")
             )
         } catch (_: Exception) {
             return null
@@ -95,6 +98,7 @@ object Crypto {
         text: String,
         label: String,
         from: String,
+        deviceId: String = "",
         ts: Long = System.currentTimeMillis()
     ): PinPayload =
         PinPayload(
@@ -103,6 +107,19 @@ object Crypto {
             text = text,
             label = label,
             from = from,
-            ts = ts
+            ts = ts,
+            deviceId = deviceId
         )
+
+    /** Pairing PIN hash: hex(SHA-256(pin ‖ "|" ‖ topic)). */
+    fun pairingPinHash(pin: String, topic: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val dig = md.digest("$pin|$topic".toByteArray(Charsets.UTF_8))
+        return dig.joinToString("") { b -> "%02x".format(b) }
+    }
+
+    fun verifyPairingPin(pin: String, topic: String, expectedHash: String): Boolean {
+        if (pin.isBlank() || expectedHash.isBlank()) return false
+        return pairingPinHash(pin.trim(), topic) == expectedHash.trim().lowercase()
+    }
 }

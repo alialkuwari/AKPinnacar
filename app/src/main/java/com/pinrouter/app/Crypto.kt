@@ -8,6 +8,7 @@ typealias PinPayload = com.pinrouter.crypto.PinPayload
 
 object Crypto {
     const val WIRE_VERSION = com.pinrouter.crypto.Crypto.WIRE_VERSION
+    const val MAX_CIPHERTEXT_BYTES = com.pinrouter.crypto.Crypto.MAX_CIPHERTEXT_BYTES
 
     fun encrypt(key: ByteArray, payload: PinPayload): String =
         com.pinrouter.crypto.Crypto.encrypt(key, payload)
@@ -24,7 +25,14 @@ object Crypto {
         text: String,
         label: String,
         from: String,
+        deviceId: String = "",
         ts: Long = System.currentTimeMillis()
     ): PinPayload =
-        com.pinrouter.crypto.Crypto.newPayload(text, label, from, ts)
+        com.pinrouter.crypto.Crypto.newPayload(text, label, from, deviceId, ts)
+
+    fun pairingPinHash(pin: String, topic: String): String =
+        com.pinrouter.crypto.Crypto.pairingPinHash(pin, topic)
+
+    fun verifyPairingPin(pin: String, topic: String, expectedHash: String): Boolean =
+        com.pinrouter.crypto.Crypto.verifyPairingPin(pin, topic, expectedHash)
 }

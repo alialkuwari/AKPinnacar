@@ -1,7 +1,6 @@
 package com.pinrouter.app
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -58,36 +57,24 @@ class SettingsActivity : ComponentActivity() {
                 if (LocaleHelper.isRtl(this)) LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
                 MaterialTheme {
-                    Surface(Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
                         SettingsScreen(
                             prefs = prefs,
                             onResetChannel = {
                                 prefs.resetChannel()
                                 RelayService.start(this)
                             },
+                            onModeChanged = {
+                                RelayService.refreshLocal(this)
+                            },
                             onLanguageChanged = {
                                 recreate()
-                            },
-                            installedPackages = loadLaunchablePackages()
+                            }
                         )
                     }
                 }
             }
         }
-    }
-
-    private fun loadLaunchablePackages(): List<Pair<String, String>> {
-        val pm = packageManager
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val activities = pm.queryIntentActivities(launcher, 0)
-        return activities
-            .mapNotNull { resolve ->
-                val pkg = resolve.activityInfo.packageName
-                val label = resolve.loadLabel(pm).toString()
-                pkg to label
-            }
-            .distinctBy { it.first }
-            .sortedBy { it.second.lowercase() }
     }
 }
 
@@ -95,25 +82,35 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsScreen(
     prefs: Prefs,
     onResetChannel: () -> Unit,
-    onLanguageChanged: () -> Unit,
-    installedPackages: List<Pair<String, String>>
+    onModeChanged: () -> Unit,
+    onLanguageChanged: () -> Unit
 ) {
     var relayServer by remember { mutableStateOf(prefs.relayServer) }
     var senderUrl by remember { mutableStateOf(prefs.senderPageUrl) }
     var mapsPreview by remember { mutableStateOf(prefs.mapsPreviewMode) }
     var radarbotPkg by remember { mutableStateOf(prefs.radarbotPackage) }
     var language by remember { mutableStateOf(prefs.appLanguage) }
+    var deliveryMode by remember { mutableStateOf(prefs.deliveryMode) }
     var showQr by remember { mutableStateOf(false) }
     var showWebQr by remember { mutableStateOf(false) }
-    var pkgPickerFor by remember { mutableStateOf<String?>(null) }
+    var pairingPin by remember { mutableStateOf("") }
     var resetConfirm by remember { mutableStateOf(false) }
     var channelVersion by remember { mutableStateOf(0) }
+    var devicesTick by remember { mutableStateOf(0) }
+    val devices = remember(devicesTick, channelVersion) { prefs.listDevices() }
+    val lanUrl = remember(deliveryMode, channelVersion) { prefs.lanBaseUrl().orEmpty() }
 
     fun selectLanguage(tag: String) {
         if (language == tag) return
         language = tag
         prefs.appLanguage = tag
         onLanguageChanged()
+    }
+
+    fun setMode(mode: DeliveryMode) {
+        deliveryMode = mode
+        prefs.deliveryMode = mode
+        onModeChanged()
     }
 
     Column(
@@ -147,10 +144,42 @@ private fun SettingsScreen(
         HorizontalDivider()
         Spacer(Modifier.height(16.dp))
 
+        Text(stringResource(R.string.delivery_mode), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.delivery_mode_hint), style = MaterialTheme.typography.bodySmall)
+        LanguageRow(
+            selected = deliveryMode == DeliveryMode.ONLINE,
+            label = stringResource(R.string.mode_online),
+            onClick = { setMode(DeliveryMode.ONLINE) }
+        )
+        LanguageRow(
+            selected = deliveryMode == DeliveryMode.LOCAL,
+            label = stringResource(R.string.mode_local),
+            onClick = { setMode(DeliveryMode.LOCAL) }
+        )
+        LanguageRow(
+            selected = deliveryMode == DeliveryMode.AUTO,
+            label = stringResource(R.string.mode_auto),
+            onClick = { setMode(DeliveryMode.AUTO) }
+        )
+        Text(
+            stringResource(R.string.local_url_status, lanUrl.ifBlank { "—" }),
+            style = MaterialTheme.typography.bodySmall
+        )
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+
         Text(stringResource(R.string.car_channel), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.topic_label, prefs.topic), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { showQr = true }, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = {
+                pairingPin = prefs.newPairingPin()
+                showQr = true
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Text(stringResource(R.string.show_pairing_qr))
         }
         Spacer(Modifier.height(8.dp))
@@ -163,6 +192,50 @@ private fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.reset_car_channel))
+        }
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+
+        Text(stringResource(R.string.paired_devices), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.paired_devices_hint), style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        if (devices.isEmpty()) {
+            Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodySmall)
+        } else {
+            devices.forEach { device ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(device.label.ifBlank { device.id })
+                        Text(
+                            "${device.id} · ${device.status.wire}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    when (device.status) {
+                        DeviceStatus.PENDING -> {
+                            TextButton(onClick = {
+                                prefs.upsertDevice(device.id, device.label, DeviceStatus.ALLOWED)
+                                devicesTick++
+                            }) { Text(stringResource(R.string.device_approve)) }
+                            TextButton(onClick = {
+                                prefs.upsertDevice(device.id, device.label, DeviceStatus.BLOCKED)
+                                devicesTick++
+                            }) { Text(stringResource(R.string.device_block)) }
+                        }
+                        else -> {
+                            TextButton(onClick = {
+                                prefs.revokeDevice(device.id)
+                                devicesTick++
+                            }) { Text(stringResource(R.string.device_revoke)) }
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -189,18 +262,15 @@ private fun SettingsScreen(
         Text(stringResource(R.string.pin_apps), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.pin_apps_hint), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = radarbotPkg,
-            onValueChange = {
-                radarbotPkg = it
-                prefs.radarbotPackage = it.trim()
-            },
-            label = { Text(stringResource(R.string.radarbot_package)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        TextButton(onClick = { pkgPickerFor = "radarbot" }) {
-            Text(stringResource(R.string.pick_radarbot))
+        Targets.RADARBOT_PACKAGE_CANDIDATES.forEach { pkg ->
+            LanguageRow(
+                selected = radarbotPkg == pkg,
+                label = pkg,
+                onClick = {
+                    radarbotPkg = pkg
+                    prefs.radarbotPackage = pkg
+                }
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -228,11 +298,20 @@ private fun SettingsScreen(
         )
 
         if (showQr) {
-            val url = prefs.pairingUrl()
+            val pin = pairingPin.ifBlank { prefs.currentPairingPin() }
+            val url = prefs.pairingUrl(pin)
             AlertDialog(
-                onDismissRequest = { showQr = false },
+                onDismissRequest = {
+                    showQr = false
+                    prefs.clearPairingPin()
+                    pairingPin = ""
+                },
                 confirmButton = {
-                    TextButton(onClick = { showQr = false }) { Text(stringResource(R.string.close)) }
+                    TextButton(onClick = {
+                        showQr = false
+                        prefs.clearPairingPin()
+                        pairingPin = ""
+                    }) { Text(stringResource(R.string.close)) }
                 },
                 title = { Text(stringResource(R.string.pair_android_phone)) },
                 text = {
@@ -240,6 +319,11 @@ private fun SettingsScreen(
                         Text(
                             stringResource(R.string.pair_qr_hint),
                             style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.pairing_pin_display, pin),
+                            style = MaterialTheme.typography.headlineMedium
                         )
                         Spacer(Modifier.height(8.dp))
                         val bitmap = remember(url, channelVersion) { qrBitmap(url) }
@@ -250,8 +334,6 @@ private fun SettingsScreen(
                                 modifier = Modifier.size(260.dp)
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(url, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             )
@@ -280,8 +362,6 @@ private fun SettingsScreen(
                                 modifier = Modifier.size(260.dp)
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(url, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             )
@@ -296,39 +376,13 @@ private fun SettingsScreen(
                     TextButton(onClick = {
                         onResetChannel()
                         channelVersion++
+                        devicesTick++
                         resetConfirm = false
                     }) { Text(stringResource(R.string.reset)) }
                 },
                 dismissButton = {
                     TextButton(onClick = { resetConfirm = false }) {
                         Text(stringResource(R.string.cancel))
-                    }
-                }
-            )
-        }
-
-        if (pkgPickerFor != null) {
-            AlertDialog(
-                onDismissRequest = { pkgPickerFor = null },
-                title = { Text(stringResource(R.string.installed_apps)) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        installedPackages.take(80).forEach { (pkg, label) ->
-                            TextButton(onClick = {
-                                if (pkgPickerFor == "radarbot") {
-                                    radarbotPkg = pkg
-                                    prefs.radarbotPackage = pkg
-                                }
-                                pkgPickerFor = null
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Text("$label\n$pkg", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { pkgPickerFor = null }) {
-                        Text(stringResource(R.string.close))
                     }
                 }
             )

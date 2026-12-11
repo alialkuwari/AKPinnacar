@@ -155,8 +155,10 @@
     return bytesToB64(combined);
   }
 
-  // Wire format must stay in sync with :crypto Crypto.WIRE_VERSION (v1 AES-GCM JSON).
-  const WIRE_VERSION = 1;
+  // Wire format must stay in sync with :crypto Crypto.WIRE_VERSION (v2 AES-GCM JSON).
+  const WIRE_VERSION = 2;
+  const MAX_CIPHERTEXT_BYTES = 4 * 1024;
+  const DEVICE_WEB = 'web';
 
   function newPayload(text, label, from) {
     return {
@@ -165,11 +167,17 @@
       text: text,
       label: label || '',
       from: from || '',
-      ts: Date.now()
+      ts: Date.now(),
+      deviceId: DEVICE_WEB
     };
   }
 
   async function publish(cfg, bodyB64) {
+    if (bodyB64.length > Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3) + 8) {
+      throw new Error('too large');
+    }
+    const rawApprox = Math.floor(bodyB64.length * 3 / 4);
+    if (rawApprox > MAX_CIPHERTEXT_BYTES) throw new Error('too large');
     const url = cfg.server + '/' + encodeURIComponent(cfg.topic);
     const res = await fetch(url, {
       method: 'POST',
@@ -243,10 +251,14 @@
       setStatus('Sent ✓', 'ok');
       textEl.value = '';
     } catch (e) {
-      let q = pruneQueue(loadQueue());
-      q.push(item);
-      saveQueue(q);
-      setStatus('Queued (will retry when online)', 'warn');
+      if (e && e.message === 'too large') {
+        setStatus('Message too large', 'err');
+      } else {
+        let q = pruneQueue(loadQueue());
+        q.push(item);
+        saveQueue(q);
+        setStatus('Queued (will retry when online)', 'warn');
+      }
     }
     sendBtn.disabled = false;
   }

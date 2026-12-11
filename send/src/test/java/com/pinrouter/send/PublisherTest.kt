@@ -33,9 +33,10 @@ class PublisherTest {
     fun encryptPayload_roundTripsViaSharedCrypto() {
         val key = ByteArray(32) { it.toByte() }
         val payload = Crypto.newPayload(
-            "https://maps.google.com/?q=1,2",
-            "Lab",
-            "Phone",
+            text = "https://maps.google.com/?q=1,2",
+            label = "Lab",
+            from = "Phone",
+            deviceId = "dev-test",
             ts = 1_700_000_000_000L
         )
         val enc = Crypto.encrypt(key, payload)

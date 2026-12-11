@@ -30,6 +30,9 @@ object Targets {
     const val PKG_YANDEX_MAPS = "ru.yandex.yandexmaps"
     const val PKG_RADARBOT = "com.vialsoft.radarbot_free"
 
+    /** Packages allowed in the Radarbot picker (must stay in sync with manifest `<queries>`). */
+    val RADARBOT_PACKAGE_CANDIDATES: List<String> = listOf(PKG_RADARBOT)
+
     private val catalog: List<NavAppSpec> = listOf(
         NavAppSpec(
             id = "gmaps",
@@ -41,7 +44,7 @@ object Targets {
         ),
         NavAppSpec(
             id = "ynavi",
-            labelRes = R.string.target_yandex_maps,
+            labelRes = R.string.target_yandex_navigator,
             packageCandidates = listOf(PKG_YANDEX_NAVI_AUTO, PKG_YANDEX_NAVI),
             launch = { ctx, pkg, lat, lon, label, enc, _ ->
                 launchYandexNavi(ctx, lat, lon, label, enc, pkg)

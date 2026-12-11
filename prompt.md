@@ -33,10 +33,10 @@ One shared car has an Android head unit (HU) with internet. Google Maps works on
 
 How It Works
 
-1. Pair once: HU Settings shows a QR. Android phones scan `pinrouter://pair?…` into the Send to Car app; iPhone/browser scan the web QR (`#t=&k=&s=`) into the hosted PWA.
+1. Pair once: HU Settings shows a QR + 6-digit PIN. Android phones scan `pinrouter://pair#…` (secrets in fragment), enter the PIN, into Send to Car. iPhone/browser scan the web QR (`#t=&k=&s=`) into the hosted PWA.
 2. Send: Android → system Share → Send to Car. iPhone/browser → paste into the PWA and Send.
-3. Relay: ciphertext posts to an ntfy topic (ntfy.sh by default, configurable).
-4. Receive: HU listens and shows a big card → target buttons for installed maps apps + Dismiss.
+3. Delivery (Settings): **Online** (ntfy), **Local Wi‑Fi** (Android → HU LAN `POST /pin`), or **Auto** (local then ntfy). Ciphertext only on the wire.
+4. Receive: HU decrypts; first pin from a new `deviceId` asks Approve/Block. Then shows the pin card → map target buttons + Dismiss.
 5. Open: Tapping a button launches that app with the destination.
 The HU also appears in the Android Share sheet (ACTION_SEND text), so links opened on the HU go to the same card.
 
@@ -76,36 +76,33 @@ Features (v1, Complete List)
 
 3. Relay Listener (HU)
 
-• A foreground service listens to the ntfy JSON stream while the HU is on. It starts on boot and when the app opens.
-• Reconnect: exponential backoff (1 s up to 60 s), and reconnect immediately when the network comes back.
+• A foreground service listens while the HU is on (boot + app open). Modes: ntfy and/or local JDK HTTP `POST /pin`.
+• Reconnect: exponential backoff (1 s up to 60 s), abort long-poll on network change, reconnect immediately.
 • Catch-up: on reconnect, fetch missed messages with since=<last message id>.
-• New pin: if the app is open, show the card. Otherwise, show a heads-up notification that opens the card.
+• New pin: device allowlist gate, then card (or heads-up if background).
 
 4. Sender Web Page (one index.html, vanilla JS)
 
-• A text box, an optional label field, a Send button, and a status line ("Sent ✓", "Queued", or "Failed").
-• Reads the topic, key, and server from the URL #fragment on first open and saves them in localStorage.
-• Offline: if a send fails, keep the message in localStorage and retry when the phone is back online or the page is reopened. Messages expire after 2 hours.
+• Online (ntfy) only. Text box, optional label, Send, status. WIRE_VERSION 2 + `deviceId: "web"`.
+• Reads topic/key/server from URL #fragment; saves in localStorage. Client 4 KB cap.
+• Offline queue in localStorage; retry when online. Messages expire after 2 hours.
 
 5. Settings Screen
 
-• Pairing QR code (shown only when tapped) and a Reset car channel button.
-• Google Maps mode: Navigate or Preview.
-• Radarbot toggle and app picker.
-• Relay server URL.
+• Delivery mode: Online / Local / Auto. LAN URL status.
+• Pairing QR (Android, with PIN) and web QR; Reset car channel.
+• Paired devices list (Approve / Block / Revoke).
+• Google Maps Navigate or Preview; Radarbot package; relay server; web sender URL.
 
 Security & Privacy (Minimum Required)
 
-• End-to-end encryption: AES-256-GCM, with the key created on the HU using SecureRandom. The key is shared only through the QR code's URL #fragment, which never reaches any server. The relay sees only ciphertext.
-• Payload:
-json
-{ "v": 1, "id": "<uuid>", "text": "...", "label": "...", "from": "...", "ts": 0 }
-Use code with caution.
-• Drop any message that fails to decrypt, is larger than 4 KB, is older than 2 hours, or has an id already seen.
-• Never launch a URI that came from the payload. Extract only lat, lon, and label, then build the target URI inside the app.
-• Reset car channel creates a new topic and key, so old pairings stop working.
-• android:allowBackup="false". Don't log coordinates or keys in release builds. Notifications use VISIBILITY_PRIVATE.
-• Don't put sender names or labels in ntfy headers; keep them inside the encrypted payload.
+• End-to-end encryption: AES-256-GCM, key from SecureRandom on the HU. Shared only via QR **#fragment** (+ Android PIN hash `ph`). Never posted to a server.
+• AES key at rest in EncryptedSharedPreferences.
+• Payload v2: `{ "v", "id", "text", "label", "from", "ts", "deviceId" }`.
+• Drop fail-decrypt, >4 KB, >2 h age, replay id. Blocked devices dropped.
+• Never launch a URI from the payload; build targets in-app from lat/lon/label.
+• Reset channel → new topic/key + cleared devices. Revoke can drop one device without full reset.
+• android:allowBackup="false". No key/coord logs. Notifications VISIBILITY_PRIVATE. No names in ntfy headers.
 
 Must-Work Scenarios
 
@@ -118,19 +115,14 @@ Must-Work Scenarios
 
 Not in v1 (Do NOT Build)
 
-History, Apple Shortcut, extra map apps (Waze, OsmAnd, and so on), DMS parsing, Yandex web link parsing, auto-open without asking, debug screens, themes, self-hosting guides, and analytics of any kind.
-(Arabic + language picker already shipped by request — do not expand further locales unless asked.)
+History, Apple Shortcut, auto-open without asking, debug screens, themes, self-hosting guides, analytics, DI/Room/Navigation, and new locales beyond EN/AR.
+Parser already covers more map vendors (Waze, OSM family, HERE, Mapy, 2GIS, Plus Codes, DMS, Yandex links) — do not expand Targets (chooser apps) unless asked.
+Arabic + language picker already shipped by request.
 
-Deliverables
+Shipped shape (operator truth; prefer README for build steps)
 
-• Gradle files and AndroidManifest.xml:
-	• <queries> for the 3 packages and their schemes.
-	• Permissions: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE plus the type-specific permission, RECEIVE_BOOT_COMPLETED, POST_NOTIFICATIONS.
-• Kotlin source: Parser.kt, LinkExpander.kt, Crypto.kt, Targets.kt, RelayService.kt, PinActivity.kt, SettingsActivity.kt, Prefs.kt.
-• sender/index.html.
-• JUnit tests for the parser (all formats, Arabic digits), crypto round-trip and tampering, and payload rejection rules.
-• A short README covering build and sideload, hosting the sender page, and pairing.
-
-Response Format
-
-Put each file in its own fenced code block with its path. Write complete files. If the output is too long for one response, split it into numbered parts and end each part with "Continue with Part N".
+• Modules: `:app` (HU), `:send` (phone Share), `:crypto` (AES-GCM v2), plus `sender/` PWA.
+• Delivery: online / local Wi‑Fi (Android) / auto. Device allowlist + PIN pairing.
+• HU: Pin card + Settings. Phone: Main + Share. Relay FGS + boot + LocalPinServer.
+• JUnit: crypto, Parser, LinkExpander, pairing/publish helpers. CI: tests + assembleDebug/Release.
+• Hosted sender: GitHub Pages (see README).

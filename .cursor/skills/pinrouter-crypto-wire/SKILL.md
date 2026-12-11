@@ -13,10 +13,11 @@ Canonical: `crypto/.../Crypto.kt`, `crypto/.../PinPayload.kt`,
 
 ## Format (must stay identical on all sides)
 
-1. Payload JSON: `{ "v", "id", "text", "label", "from", "ts" }` (`v` == `WIRE_VERSION`).
+1. Payload JSON: `{ "v", "id", "text", "label", "from", "ts", "deviceId" }` (`v` == `WIRE_VERSION` = **2**).
 2. Encrypt AES-256-GCM, 12-byte IV, 128-bit tag, no AAD.
 3. Wire bytes: `IV ‖ ciphertext ‖ tag`, then Base64 (standard).
 4. Kotlin: `javax.crypto` `AES/GCM/NoPadding`. JS: `crypto.subtle` AES-GCM `tagLength: 128`.
+5. Android Send sets a stable `deviceId` UUID; PWA uses `deviceId: "web"`.
 
 Any format change: bump `Crypto.WIRE_VERSION` **and** `WIRE_VERSION` in `sender/index.html`,
 then update `crypto/src/test` round-trip + rejection tests.
@@ -31,9 +32,10 @@ then update `crypto/src/test` round-trip + rejection tests.
 ## Key handling
 
 - Key created on HU with `SecureRandom` (32 bytes).
-- Travels only in pairing QR / deep link / URL `#fragment` (`t`, `k`, `s`) — never to a server.
-- Store in SharedPreferences; never log key material in release.
-- Reset channel → new topic + new key; old pairings must stop working.
+- Travels only in pairing QR / deep link **`#fragment`** (`t`, `k`, `s`, `m`, `l`, `ph`) — never to a server.
+- Android pairing requires PIN: `ph = hex(SHA-256(pin || "|" || topic))` via `Crypto.pairingPinHash`.
+- Store AES key in **EncryptedSharedPreferences**; never log key material in release.
+- Reset car channel → new topic + new key + cleared device allowlist; old pairings stop working.
 
 ## Module boundary
 
@@ -47,3 +49,4 @@ then update `crypto/src/test` round-trip + rejection tests.
 - Do not put sender names or labels in ntfy headers.
 - Do not launch any URI found inside decrypted `text` — parse coords only, build intents in `Targets`.
 - Do not “improve” IV length, tag size, or Base64 variant without a version bump + dual clients.
+- Do not put `k=` in the query string of `pinrouter://pair` — fragment only.

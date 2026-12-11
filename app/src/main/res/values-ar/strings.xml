@@ -5,6 +5,7 @@
     <string name="channel_service">مستمع الترحيل</string>
     <string name="notification_listening">جارٍ الاستماع للنقاط…</string>
     <string name="notification_new_pin">نقطة جديدة</string>
+    <string name="notification_new_device">جهاز جديد يريد الإرسال</string>
     <string name="notification_from">من %1$s</string>
     <string name="notification_tap_to_open">اضغط للفتح</string>
 
@@ -34,15 +35,32 @@
     <string name="language_arabic">العربية</string>
     <string name="language_hint">لغة النظام تتبع جهازك. العربية تفعّل تخطيط اليمين لليسار.</string>
 
+    <string name="delivery_mode">وضع التسليم</string>
+    <string name="delivery_mode_hint">أونلاين عبر ntfy. محلي عبر واي فاي السيارة فقط (أندرويد). تلقائي يجرّب المحلي ثم الأونلاين.</string>
+    <string name="mode_online">أونلاين (ntfy)</string>
+    <string name="mode_local">واي فاي محلي فقط</string>
+    <string name="mode_auto">تلقائي (محلي ثم أونلاين)</string>
+    <string name="local_url_status">رابط الشبكة المحلية: %1$s</string>
+
     <string name="car_channel">قناة السيارة</string>
     <string name="topic_label">الموضوع: %1$s</string>
     <string name="show_pairing_qr">عرض رمز الاقتران (تطبيق أندرويد)</string>
+    <string name="pairing_pin_display">رمز PIN: %1$s</string>
     <string name="reset_car_channel">إعادة تعيين قناة السيارة</string>
     <string name="reset_car_channel_title">إعادة تعيين قناة السيارة؟</string>
     <string name="reset_car_channel_body">ستتوقف اقترانات الهواتف القديمة. سيتم إنشاء موضوع ومفتاح تشفير جديدين.</string>
     <string name="reset">إعادة تعيين</string>
     <string name="cancel">إلغاء</string>
     <string name="close">إغلاق</string>
+
+    <string name="paired_devices">الأجهزة المقترنة</string>
+    <string name="paired_devices_hint">أول نقطة من هاتف جديد تحتاج موافقة. الإلغاء يحظر ذلك الجهاز دون إعادة تعيين القناة كلها.</string>
+    <string name="no_devices">لا توجد أجهزة بعد</string>
+    <string name="device_approve">موافقة</string>
+    <string name="device_block">حظر</string>
+    <string name="device_revoke">إلغاء</string>
+    <string name="device_pending_status">بانتظار موافقة الجهاز…</string>
+    <string name="device_pending_prompt">السماح بالنقاط من %1$s؟</string>
 
     <string name="google_maps_section">خرائط Google</string>
     <string name="maps_navigate">تنقّل</string>
@@ -51,12 +69,10 @@
     <string name="pin_apps">تطبيقات النقطة</string>
     <string name="pin_apps_hint">كل تطبيق ملاحة مدعوم ومُثبَّت يظهر كزر عادي على بطاقة النقطة.</string>
     <string name="radarbot_package">حزمة راداربوت</string>
-    <string name="pick_radarbot">اختيار تطبيق راداربوت…</string>
-    <string name="installed_apps">التطبيقات المثبتة</string>
 
     <string name="relay_server_url">عنوان خادم الترحيل</string>
     <string name="ios_web_sender_url">رابط مرسل الويب / iOS (اختياري)</string>
 
     <string name="pair_android_phone">اقتران هاتف أندرويد</string>
-    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة»، ثم امسح الرمز بكاميرا الهاتف.</string>
+    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة»، امسح الرمز بكاميرا الهاتف، ثم أدخل رمز PIN هذا على الهاتف.</string>
 </resources>

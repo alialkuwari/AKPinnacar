@@ -56,18 +56,21 @@ Without `keystore.properties`, `assembleRelease` still runs but the APK is **uns
 ## Android phone → car (no browser)
 
 1. Install **Send to Car** on the phone: `adb install -r send/build/outputs/apk/debug/send-debug.apk`
-2. Install **PinRouter** on the HU; open Settings → **Show pairing QR (Android app)**.
-3. Scan the QR with the phone camera → opens Send to Car → **Paired ✓**.
-4. In WhatsApp (or Maps/Chrome): **Share** → **Send to Car** → toast **Sent to car ✓**.
-5. HU shows the pin card → tap Google Maps / Yandex / …
+2. Install **PinRouter** on the HU; open Settings → pick **Delivery mode** → **Show pairing QR (Android app)** (note the **PIN**).
+3. Scan the QR with the phone camera → enter the PIN → **Paired ✓**.
+4. First pin from that phone: HU asks **Approve** / **Block**.
+5. WhatsApp (or Maps/Chrome): **Share** → **Send to Car** → toast **Sent to car ✓** (or queued if offline).
+6. HU pin card → tap Google Maps / Yandex / …
 
-Pairing uses a deep link `pinrouter://pair?t=…&k=…&s=…` (AES key never goes to a web server).
+Pairing uses `pinrouter://pair#t&k&s&m&l&ph` (secrets in the **fragment** only; AES key never goes to a web server).
+
+**Delivery modes (HU Settings):** Online (ntfy) · Local Wi‑Fi (Android→HU LAN) · Auto (local then ntfy). iPhone/PWA is online-only.
 
 For **iOS / browser**, use the hosted PWA:
 
 **https://alialkuwari.github.io/AKPinnacar/**
 
-On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Fresh installs default the sender URL to that Pages site. Prefer **Send to Car** on Android.
+On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Prefer **Send to Car** on Android.
 
 ## Sideload on the head unit
 
@@ -78,7 +81,9 @@ On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Fresh in
 
 ## Settings (HU)
 
-- **Reset car channel** — new topic and key; old phone pairings stop working.
+- **Delivery mode** — Online / Local Wi‑Fi / Auto; shows current LAN URL when available.
+- **Paired devices** — Approve / Block / Revoke without a full channel reset.
+- **Reset car channel** — new topic and key; clears devices; old pairings stop working.
 - **Google Maps** — Navigate or Preview.
 - **Radarbot** — pin-card button when installed. Default `com.vialsoft.radarbot_free`.
 - **H9 Yandex** — Automotive Navi `ru.yandex.yandexnavi.auto`, then phone Yandex packages.
