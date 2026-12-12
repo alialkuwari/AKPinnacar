@@ -1,4 +1,4 @@
-# Agent notes — PinRouter / AKPinnacar
+# Agent notes — Pinnacar / AKPinnacar
 
 Read `prompt.md` and `.cursor/rules/pinrouter-simplicity.mdc` first.
 
@@ -6,7 +6,7 @@ Read `prompt.md` and `.cursor/rules/pinrouter-simplicity.mdc` first.
 
 | When | Skill |
 |------|--------|
-| Any PinRouter task | `.cursor/skills/pinrouter` |
+| Any Pinnacar task | `.cursor/skills/pinrouter` |
 | Relay / FGS / ntfy / notifications | `.cursor/skills/pinrouter-relay` |
 | AES-GCM / WIRE_VERSION / pairing fragment | `.cursor/skills/pinrouter-crypto-wire` |
 | Targets / geo: / share / pair intents | `.cursor/skills/pinrouter-nav-targets` |

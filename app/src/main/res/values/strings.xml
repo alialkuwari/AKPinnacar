@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PinRouter</string>
+    <string name="app_name">Pinnacar</string>
     <string name="channel_pins">Incoming pins</string>
     <string name="channel_service">Relay listener</string>
     <string name="notification_listening">Listening for pins…</string>
@@ -22,7 +22,7 @@
     <string name="from_link">Link</string>
     <string name="show_web_pairing_qr">Show web pairing QR (iOS / browser)</string>
     <string name="pair_web_title">Pair web / iOS sender</string>
-    <string name="pair_web_hint">Open this URL on iPhone Safari (or any browser), or scan the QR. Android phones should use Send to Car instead.</string>
+    <string name="pair_web_hint">Scan this QR in Safari (or any browser). The link stays in the code only — not shown here. Android phones should use Send to Car instead.</string>
 
     <string name="target_google_maps">Google Maps</string>
     <string name="target_yandex_maps">Yandex Maps</string>
@@ -45,22 +45,27 @@
     <string name="car_channel">Car channel</string>
     <string name="topic_label">Topic: %1$s</string>
     <string name="show_pairing_qr">Show pairing QR (Android app)</string>
-    <string name="pairing_pin_display">PIN: %1$s</string>
-    <string name="reset_car_channel">Reset car channel</string>
-    <string name="reset_car_channel_title">Reset car channel?</string>
-    <string name="reset_car_channel_body">Old phone pairings stop working. A new topic and encryption key are created.</string>
+    <string name="reset_paired_devices">Reset paired devices</string>
+    <string name="reset_paired_devices_title">Reset paired devices?</string>
+    <string name="reset_paired_devices_body">Clears every device and creates a new topic and encryption key. Phones must scan the QR again. Other app settings are kept.</string>
+    <string name="reset_app">Reset app</string>
+    <string name="reset_app_title">Reset the entire app?</string>
+    <string name="reset_app_body">This clears all settings, paired devices, and the encryption key. Language returns to system default. You will need to pair phones again.</string>
+    <string name="reset_app_confirm_title">Are you sure?</string>
+    <string name="reset_app_confirm_body">This cannot be undone. Reset everything to defaults?</string>
+    <string name="continue_action">Continue</string>
     <string name="reset">Reset</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
 
     <string name="paired_devices">Paired devices</string>
-    <string name="paired_devices_hint">First pin from a new phone needs Approve. Revoke blocks that device without resetting the whole channel.</string>
+    <string name="paired_devices_hint">After a phone scans the QR, its first pin needs Approve on this screen (blocks accidental scans). Revoke removes one device without rotating the pairing key.</string>
     <string name="no_devices">No devices yet</string>
     <string name="device_approve">Approve</string>
     <string name="device_block">Block</string>
     <string name="device_revoke">Revoke</string>
     <string name="device_pending_status">Waiting for device approval…</string>
-    <string name="device_pending_prompt">Allow pins from %1$s?</string>
+    <string name="device_pending_prompt">New device wants to send. Approve %1$s?</string>
 
     <string name="google_maps_section">Google Maps</string>
     <string name="maps_navigate">Navigate</string>
@@ -71,8 +76,7 @@
     <string name="radarbot_package">Radarbot package</string>
 
     <string name="relay_server_url">Relay server URL</string>
-    <string name="ios_web_sender_url">iOS / web sender URL (optional)</string>
 
     <string name="pair_android_phone">Pair Android phone</string>
-    <string name="pair_qr_hint">Install Send to Car, scan with the phone camera, then enter this PIN on the phone.</string>
+    <string name="pair_qr_hint">Install Send to Car and scan with the phone camera. The first pin from that phone still needs Approve on the car.</string>
 </resources>

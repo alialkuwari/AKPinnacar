@@ -1,4 +1,4 @@
-# PinRouter
+# Pinnacar
 
 Android **head-unit** app that receives encrypted map pins over [ntfy](https://ntfy.sh) and opens Google Maps / Yandex with one tap.
 
@@ -14,7 +14,7 @@ Requirements: Android SDK, JDK 17.
 
 | APK | Path |
 |-----|------|
-| Head unit (PinRouter) | `app/build/outputs/apk/debug/app-debug.apk` |
+| Head unit (Pinnacar) | `app/build/outputs/apk/debug/app-debug.apk` |
 | Phone (Send to Car) | `send/build/outputs/apk/debug/send-debug.apk` |
 
 Shared AES-GCM wire format lives in the `:crypto` module (keep in sync with `sender/index.html` `WIRE_VERSION`).
@@ -56,13 +56,13 @@ Without `keystore.properties`, `assembleRelease` still runs but the APK is **uns
 ## Android phone → car (no browser)
 
 1. Install **Send to Car** on the phone: `adb install -r send/build/outputs/apk/debug/send-debug.apk`
-2. Install **PinRouter** on the HU; open Settings → pick **Delivery mode** → **Show pairing QR (Android app)** (note the **PIN**).
-3. Scan the QR with the phone camera → enter the PIN → **Paired ✓**.
-4. First pin from that phone: HU asks **Approve** / **Block**.
+2. Install **Pinnacar** on the HU; open Settings → pick **Delivery mode** → **Show pairing QR (Android app)**.
+3. Scan the QR with the phone camera → **Paired ✓** (no PIN).
+4. First pin from that phone: HU asks **Approve** / **Block** (gates accidental QR scans).
 5. WhatsApp (or Maps/Chrome): **Share** → **Send to Car** → toast **Sent to car ✓** (or queued if offline).
 6. HU pin card → tap Google Maps / Yandex / …
 
-Pairing uses `pinrouter://pair#t&k&s&m&l&ph` (secrets in the **fragment** only; AES key never goes to a web server).
+Pairing uses `pinrouter://pair#t&k&s&m&l` (secrets in the **fragment** only; AES key never goes to a web server).
 
 **Delivery modes (HU Settings):** Online (ntfy) · Local Wi‑Fi (Android→HU LAN) · Auto (local then ntfy). iPhone/PWA is online-only.
 
@@ -76,20 +76,21 @@ On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Prefer *
 
 1. Enable developer options and USB debugging.
 2. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
-3. Open PinRouter once and grant notifications if asked.
+3. Open Pinnacar once and grant notifications if asked.
 4. The relay listener starts on open and on boot.
 
 ## Settings (HU)
 
 - **Delivery mode** — Online / Local Wi‑Fi / Auto; shows current LAN URL when available.
 - **Paired devices** — Approve / Block / Revoke without a full channel reset.
-- **Reset car channel** — new topic and key; clears devices; old pairings stop working.
+- **Reset paired devices** — new topic and key; clears devices; old pairings stop working (other settings kept).
+- **Reset app** — full wipe (double confirm); all settings and secrets cleared.
 - **Google Maps** — Navigate or Preview.
 - **Radarbot** — pin-card button when installed. Default `com.vialsoft.radarbot_free`.
 - **H9 Yandex** — Automotive Navi `ru.yandex.yandexnavi.auto`, then phone Yandex packages.
 - Future nav apps: append a `NavAppSpec` in `Targets` — installed packages become chooser buttons automatically.
 - **Relay server** — default `https://ntfy.sh`.
-- **iOS / web sender URL** — defaults to GitHub Pages (`sender/` PWA); used by the web pairing QR.
+- **Web / iOS pairing QR** — embeds the hosted sender + secret fragment; address is not shown on screen.
 
 ### WhatsApp share (what we use)
 
@@ -118,7 +119,7 @@ Real phone: WhatsApp → Share → **Send to Car**.
 
 ### Language / RTL
 
-Both **PinRouter** (HU) and **Send to Car** support:
+Both **Pinnacar** (HU) and **Send to Car** support:
 
 - **System default** (auto-detect device locale; Arabic → RTL)
 - **English**
@@ -128,7 +129,7 @@ Change under Settings (HU) or the language spinner (phone app).
 
 ## Share on the head unit
 
-PinRouter also appears in the HU share sheet for plain text (links opened in the car browser).
+Pinnacar also appears in the HU share sheet for plain text (links opened in the car browser).
 
 ## Parser formats
 

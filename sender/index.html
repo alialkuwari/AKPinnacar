@@ -158,7 +158,21 @@
   // Wire format must stay in sync with :crypto Crypto.WIRE_VERSION (v2 AES-GCM JSON).
   const WIRE_VERSION = 2;
   const MAX_CIPHERTEXT_BYTES = 4 * 1024;
-  const DEVICE_WEB = 'web';
+  const DEVICE_ID_KEY = 'pinrouter_device_id';
+
+  /** Stable per-browser id so HU Approve/Revoke is not shared across all PWAs. */
+  function webDeviceId() {
+    try {
+      let id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id || !id.startsWith('web_')) {
+        id = 'web_' + crypto.randomUUID();
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    } catch (e) {
+      return 'web_' + crypto.randomUUID();
+    }
+  }
 
   function newPayload(text, label, from) {
     return {
@@ -168,7 +182,7 @@
       label: label || '',
       from: from || '',
       ts: Date.now(),
-      deviceId: DEVICE_WEB
+      deviceId: webDeviceId()
     };
   }
 

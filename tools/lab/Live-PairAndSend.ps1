@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Live emulator smoke: pair Send→HU with PIN, send a pin, approve device.
+  Live emulator smoke: reset devices, pair Send→HU (no PIN), send pin, HU Approve.
 #>
 $ErrorActionPreference = 'Stop'
 $HU = 'emulator-5560'
@@ -19,12 +19,18 @@ function DumpUi([string]$Serial, [string]$OutXml) {
   & adb -s $Serial pull /sdcard/uidump.xml $OutXml | Out-Null
 }
 
-function FindCenter([string]$XmlPath, [string]$ContainsText) {
+function FindCenter([string]$XmlPath, [string]$ContainsText, [switch]$Exact) {
   [xml]$x = Get-Content -Raw -LiteralPath $XmlPath
   $nodes = $x.SelectNodes('//*[@text]')
   foreach ($n in $nodes) {
     $t = [string]$n.GetAttribute('text')
-    if ($t -and $t.ToLowerInvariant().Contains($ContainsText.ToLowerInvariant())) {
+    if (-not $t) { continue }
+    $ok = if ($Exact) {
+      $t.Equals($ContainsText, [System.StringComparison]::OrdinalIgnoreCase)
+    } else {
+      $t.ToLowerInvariant().Contains($ContainsText.ToLowerInvariant())
+    }
+    if ($ok) {
       $b = $n.GetAttribute('bounds')
       if ($b -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
         $cx = [int](([int]$Matches[1] + [int]$Matches[3]) / 2)
@@ -57,70 +63,74 @@ Write-Host "Tap Settings at $($settings.X),$($settings.Y)"
 Tap $HU $settings.X $settings.Y
 Start-Sleep -Seconds 2
 
-$xml1 = Join-Path $Work 'hu1.xml'
-DumpUi $HU $xml1
-$btn = FindCenter $xml1 'Show pairing QR'
-if (-not $btn) { $btn = FindCenter $xml1 'عرض رمز الاقتران' }
-if (-not $btn) { throw "Could not find Show pairing QR button. Dump: $xml1" }
+function FindInSettings([string]$ContainsText) {
+  $xml = Join-Path $Work 'hu-scroll.xml'
+  for ($i = 0; $i -lt 10; $i++) {
+    DumpUi $HU $xml
+    $hit = FindCenter $xml $ContainsText
+    if ($hit) { return $hit }
+    # Alternate: scroll toward bottom, then toward top
+    if ($i % 2 -eq 0) {
+      AdbHu shell input swipe 540 1600 540 600 300
+    } else {
+      AdbHu shell input swipe 540 600 540 1600 300
+    }
+    Start-Sleep -Milliseconds 400
+  }
+  return $null
+}
+
+Write-Host '=== Reset paired devices (force Approve on next pin) ==='
+$resetBtn = FindInSettings 'Reset paired devices'
+if (-not $resetBtn) { $resetBtn = FindInSettings 'إعادة تعيين الأجهزة المقترنة' }
+if (-not $resetBtn) { throw 'Could not find Reset paired devices' }
+Tap $HU $resetBtn.X $resetBtn.Y
+Start-Sleep -Seconds 1
+$xmlR = Join-Path $Work 'hu-reset.xml'
+DumpUi $HU $xmlR
+$confirm = FindCenter $xmlR 'Reset' -Exact
+if (-not $confirm) { $confirm = FindCenter $xmlR 'إعادة تعيين' -Exact }
+if (-not $confirm) { throw "Reset confirm dialog not found. Dump: $xmlR" }
+Write-Host "Confirm reset at $($confirm.X),$($confirm.Y)"
+Tap $HU $confirm.X $confirm.Y
+Start-Sleep -Seconds 2
+
+Write-Host '=== Show pairing QR ==='
+$btn = FindInSettings 'Show pairing QR (Android'
+if (-not $btn) { $btn = FindInSettings 'Show pairing QR' }
+if (-not $btn) { $btn = FindInSettings 'عرض رمز الاقتران (تطبيق' }
+if (-not $btn) { $btn = FindInSettings 'عرض رمز الاقتران' }
+if (-not $btn) { throw 'Could not find Show pairing QR button' }
 Write-Host "Tap QR button at $($btn.X),$($btn.Y) [$($btn.Text)]"
 Tap $HU $btn.X $btn.Y
 Start-Sleep -Seconds 2
 
-Write-Host '=== Capture QR + read PIN ==='
+Write-Host '=== Capture QR (no PIN on HU) ==='
 $png = Join-Path $Work 'hu-qr.png'
-AdbHu exec-out screencap -p > $png
-# PowerShell redirect can corrupt PNG; use cmd
 Remove-Item -LiteralPath $png -Force -ErrorAction SilentlyContinue
 & cmd /c "adb -s $HU exec-out screencap -p > `"$png`""
 $pairUrl = & java -cp "$Lab;$ZX" DecodeQr $png
 if (-not $pairUrl -or $pairUrl -notmatch '^pinrouter://pair') {
   throw "QR decode failed: $pairUrl"
 }
+if ($pairUrl -match '[?&#]ph=') { throw "QR still contains PIN hash ph=: $pairUrl" }
 Write-Host "Pair URL length: $($pairUrl.Length)"
 
 $xml2 = Join-Path $Work 'hu2.xml'
 DumpUi $HU $xml2
-$pinNode = FindCenter $xml2 'PIN:'
-if (-not $pinNode) { $pinNode = FindCenter $xml2 'رمز PIN:' }
-if (-not $pinNode) { throw "PIN text not found on HU" }
-if ($pinNode.Text -notmatch '(\d{6})') { throw "PIN digits not found in '$($pinNode.Text)'" }
-$pin = $Matches[1]
-Write-Host "PIN: $pin"
-
-# Dismiss dialog (Close)
+if ((Get-Content -Raw $xml2) -match 'PIN:\s*\d{6}|رمز PIN:\s*\d{6}') {
+  throw 'PIN still shown on HU QR dialog'
+}
 $close = FindCenter $xml2 'Close'
 if (-not $close) { $close = FindCenter $xml2 'إغلاق' }
 if ($close) { Tap $HU $close.X $close.Y; Start-Sleep -Seconds 1 }
 
-Write-Host '=== Pair on phone (VIEW + PIN) ==='
+Write-Host '=== Pair on phone (VIEW, no PIN) ==='
 AdbPh shell am force-stop com.pinrouter.send
-# Persist URL on device so '#' / '&' survive the shell
 $urlFile = Join-Path $Work 'pair.url'
 [System.IO.File]::WriteAllText($urlFile, $pairUrl)
 AdbPh push $urlFile /data/local/tmp/pair.url | Out-Null
 AdbPh shell 'am start -a android.intent.action.VIEW -d "$(cat /data/local/tmp/pair.url)"'
-Start-Sleep -Seconds 2
-
-$xml3 = Join-Path $Work 'ph1.xml'
-DumpUi $PH $xml3
-# Focus PIN field: tap hint or title area roughly center if needed
-$pinField = FindCenter $xml3 '6-digit'
-if (-not $pinField) { $pinField = FindCenter $xml3 '6 أرقام' }
-if (-not $pinField) { $pinField = FindCenter $xml3 'Enter car PIN' }
-if (-not $pinField) { $pinField = FindCenter $xml3 'أدخل رمز' }
-if ($pinField) {
-  Tap $PH $pinField.X ($pinField.Y + 80)
-  Start-Sleep -Milliseconds 400
-}
-AdbPh shell input text $pin
-Start-Sleep -Milliseconds 400
-
-$xml4 = Join-Path $Work 'ph2.xml'
-DumpUi $PH $xml4
-$pairBtn = FindCenter $xml4 'Pair'
-if (-not $pairBtn) { $pairBtn = FindCenter $xml4 'اقتران' }
-if (-not $pairBtn) { throw "Pair button not found" }
-Tap $PH $pairBtn.X $pairBtn.Y
 Start-Sleep -Seconds 2
 
 $xml5 = Join-Path $Work 'ph3.xml'
@@ -158,18 +168,16 @@ while ((Get-Date) -lt $deadline) {
     DumpUi $HU $xmlH
     $raw = Get-Content -Raw $xmlH
   }
-  if ($raw -match '25\.285|51\.531|Google Maps|خرائط Google|Ready|جاهز|Villaggio|Shared pin|نقطة') {
-    Write-Host 'HU shows pin card content'
+  if ($approved -and ($raw -match '25\.285|51\.531|Google Maps|خرائط Google|Ready|جاهز|Villaggio|Shared pin|نقطة|Dismiss|تجاهل')) {
+    Write-Host 'HU shows pin card after Approve'
     if ($raw -match 'Google Maps|خرائط Google|Yandex|ياندكس') {
       Write-Host 'Target buttons visible'
       Write-Host '=== LIVE TEST PASS ==='
       exit 0
     }
-    if ($approved -or $raw -match 'Ready|جاهز|Dismiss|تجاهل') {
-      Write-Host 'Pin present (maps may be missing on AVD)'
-      Write-Host '=== LIVE TEST PASS (pin delivered) ==='
-      exit 0
-    }
+    Write-Host 'Pin present (maps may be missing on AVD)'
+    Write-Host '=== LIVE TEST PASS (pin delivered after Approve) ==='
+    exit 0
   }
   Start-Sleep -Seconds 3
 }

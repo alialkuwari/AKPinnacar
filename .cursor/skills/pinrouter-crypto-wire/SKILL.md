@@ -17,7 +17,7 @@ Canonical: `crypto/.../Crypto.kt`, `crypto/.../PinPayload.kt`,
 2. Encrypt AES-256-GCM, 12-byte IV, 128-bit tag, no AAD.
 3. Wire bytes: `IV ‖ ciphertext ‖ tag`, then Base64 (standard).
 4. Kotlin: `javax.crypto` `AES/GCM/NoPadding`. JS: `crypto.subtle` AES-GCM `tagLength: 128`.
-5. Android Send sets a stable `deviceId` UUID; PWA uses `deviceId: "web"`.
+5. Android Send sets a stable `deviceId` UUID; PWA uses `deviceId: "web_<uuid>"` per browser (`localStorage`).
 
 Any format change: bump `Crypto.WIRE_VERSION` **and** `WIRE_VERSION` in `sender/index.html`,
 then update `crypto/src/test` round-trip + rejection tests.
@@ -32,10 +32,12 @@ then update `crypto/src/test` round-trip + rejection tests.
 ## Key handling
 
 - Key created on HU with `SecureRandom` (32 bytes).
-- Travels only in pairing QR / deep link **`#fragment`** (`t`, `k`, `s`, `m`, `l`, `ph`) — never to a server.
-- Android pairing requires PIN: `ph = hex(SHA-256(pin || "|" || topic))` via `Crypto.pairingPinHash`.
+- Travels only in pairing QR / deep link **`#fragment`** (`t`, `k`, `s`, `m`, `l`) — never to a server.
+- Send parser: secrets **fragment-only** (reject query `k=`). `l=` must be private-LAN HTTP or it is dropped.
+- No on-screen pairing PIN (useless next to the QR). Accidental scans are gated by HU **Approve** on the first pin from a new `deviceId`.
 - Store AES key in **EncryptedSharedPreferences**; never log key material in release.
-- Reset car channel → new topic + new key + cleared device allowlist; old pairings stop working.
+- Reset paired devices → new topic + new key + cleared device allowlist; old pairings stop working.
+- Reset app → clear all prefs + secure key store, then fresh channel (double confirm in Settings).
 
 ## Module boundary
 

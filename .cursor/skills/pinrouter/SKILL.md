@@ -1,11 +1,11 @@
 ---
 name: pinrouter
 description: >-
-  PinRouter product map and which domain skills to load. Use for any PinRouter /
+  Pinnacar product map and which domain skills to load. Use for any Pinnacar /
   AKPinnacar / Send to Car / HU / ntfy / pairing / maps-pin work before coding.
 ---
 
-# PinRouter — when to load what
+# Pinnacar — when to load what
 
 Authoritative product brief: repo root `prompt.md` (simplicity + security).
 Repo shape today: `:app` + `:send` + `:crypto` + `sender/` (see always-applied

@@ -72,6 +72,9 @@ object Publisher {
     }
 
     private fun postLocal(baseUrl: String, bodyB64: String): Result<Unit> {
+        if (!LanHttp.isAllowedLocalBase(baseUrl)) {
+            return Result.failure(IllegalStateException("local_not_private"))
+        }
         return try {
             val url = URL("${baseUrl.trimEnd('/')}/pin")
             val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -92,6 +95,9 @@ object Publisher {
     }
 
     private fun postNtfy(server: String, topic: String, bodyB64: String): Result<Unit> {
+        if (!LanHttp.isHttpsRelay(server)) {
+            return Result.failure(IllegalStateException("relay_not_https"))
+        }
         return try {
             val url = URL("${server.trimEnd('/')}/$topic")
             val conn = (url.openConnection() as HttpURLConnection).apply {

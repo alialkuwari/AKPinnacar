@@ -3,19 +3,24 @@ package com.pinrouter.app
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Tiny JDK HTTP listener: POST /pin with text/plain Base64 ciphertext body.
+ * Binds to a private LAN address (not 0.0.0.0) and caps concurrent handlers.
  */
 class LocalPinServer(
     private val port: Int,
+    private val bindHost: String,
     private val onCiphertext: (String) -> Unit
 ) {
     private val running = AtomicBoolean(false)
+    private val activeClients = AtomicInteger(0)
     @Volatile private var server: ServerSocket? = null
     @Volatile private var thread: Thread? = null
 
@@ -25,12 +30,31 @@ class LocalPinServer(
             try {
                 val ss = ServerSocket()
                 ss.reuseAddress = true
-                ss.bind(InetSocketAddress(port))
+                ss.bind(InetSocketAddress(InetAddress.getByName(bindHost), port))
                 server = ss
                 while (running.get()) {
                     try {
                         val socket = ss.accept()
-                        Thread { handleClient(socket) }.start()
+                        if (activeClients.get() >= MAX_CONCURRENT) {
+                            try {
+                                respond(socket, 503, "Busy")
+                            } catch (_: Exception) {
+                            } finally {
+                                try {
+                                    socket.close()
+                                } catch (_: Exception) {
+                                }
+                            }
+                            continue
+                        }
+                        activeClients.incrementAndGet()
+                        Thread {
+                            try {
+                                handleClient(socket)
+                            } finally {
+                                activeClients.decrementAndGet()
+                            }
+                        }.start()
                     } catch (_: Exception) {
                         if (!running.get()) break
                     }
@@ -113,5 +137,9 @@ class LocalPinServer(
         out.write("Connection: close\r\n\r\n")
         if (body.isNotEmpty()) out.write(body)
         out.flush()
+    }
+
+    companion object {
+        private const val MAX_CONCURRENT = 4
     }
 }

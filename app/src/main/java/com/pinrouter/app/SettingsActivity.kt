@@ -1,6 +1,7 @@
 package com.pinrouter.app
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -60,12 +61,13 @@ class SettingsActivity : ComponentActivity() {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         SettingsScreen(
                             prefs = prefs,
-                            onResetChannel = {
+                            onResetPairedDevices = {
                                 prefs.resetChannel()
-                                RelayService.start(this)
+                                RelayService.start(this@SettingsActivity)
                             },
+                            onResetApp = { performFullAppReset() },
                             onModeChanged = {
-                                RelayService.refreshLocal(this)
+                                RelayService.refreshLocal(this@SettingsActivity)
                             },
                             onLanguageChanged = {
                                 recreate()
@@ -76,25 +78,38 @@ class SettingsActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Wipe prefs and replace this task with a fresh main pin screen. */
+    private fun performFullAppReset() {
+        Prefs(this).resetApp()
+        RelayService.start(this)
+        // CLEAR_TASK drops Settings; do not finishAndRemoveTask afterward
+        // (that would also kill the new PinActivity).
+        startActivity(
+            Intent(this, PinActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+        )
+    }
 }
 
 @Composable
 private fun SettingsScreen(
     prefs: Prefs,
-    onResetChannel: () -> Unit,
+    onResetPairedDevices: () -> Unit,
+    onResetApp: () -> Unit,
     onModeChanged: () -> Unit,
     onLanguageChanged: () -> Unit
 ) {
     var relayServer by remember { mutableStateOf(prefs.relayServer) }
-    var senderUrl by remember { mutableStateOf(prefs.senderPageUrl) }
     var mapsPreview by remember { mutableStateOf(prefs.mapsPreviewMode) }
     var radarbotPkg by remember { mutableStateOf(prefs.radarbotPackage) }
     var language by remember { mutableStateOf(prefs.appLanguage) }
     var deliveryMode by remember { mutableStateOf(prefs.deliveryMode) }
     var showQr by remember { mutableStateOf(false) }
     var showWebQr by remember { mutableStateOf(false) }
-    var pairingPin by remember { mutableStateOf("") }
-    var resetConfirm by remember { mutableStateOf(false) }
+    var resetPairedConfirm by remember { mutableStateOf(false) }
+    var resetAppStep by remember { mutableStateOf(0) } // 0=none, 1=first, 2=second
     var channelVersion by remember { mutableStateOf(0) }
     var devicesTick by remember { mutableStateOf(0) }
     val devices = remember(devicesTick, channelVersion) { prefs.listDevices() }
@@ -174,10 +189,7 @@ private fun SettingsScreen(
         Text(stringResource(R.string.topic_label, prefs.topic), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         Button(
-            onClick = {
-                pairingPin = prefs.newPairingPin()
-                showQr = true
-            },
+            onClick = { showQr = true },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.show_pairing_qr))
@@ -185,13 +197,6 @@ private fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
         Button(onClick = { showWebQr = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.show_web_pairing_qr))
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { resetConfirm = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.reset_car_channel))
         }
 
         Spacer(Modifier.height(24.dp))
@@ -236,6 +241,13 @@ private fun SettingsScreen(
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { resetPairedConfirm = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.reset_paired_devices))
         }
 
         Spacer(Modifier.height(24.dp))
@@ -285,33 +297,23 @@ private fun SettingsScreen(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
         )
-        OutlinedTextField(
-            value = senderUrl,
-            onValueChange = {
-                senderUrl = it
-                prefs.senderPageUrl = it
-            },
-            label = { Text(stringResource(R.string.ios_web_sender_url)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
-        )
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { resetAppStep = 1 },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.reset_app))
+        }
 
         if (showQr) {
-            val pin = pairingPin.ifBlank { prefs.currentPairingPin() }
-            val url = prefs.pairingUrl(pin)
+            val url = prefs.pairingUrl()
             AlertDialog(
-                onDismissRequest = {
-                    showQr = false
-                    prefs.clearPairingPin()
-                    pairingPin = ""
-                },
+                onDismissRequest = { showQr = false },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showQr = false
-                        prefs.clearPairingPin()
-                        pairingPin = ""
-                    }) { Text(stringResource(R.string.close)) }
+                    TextButton(onClick = { showQr = false }) { Text(stringResource(R.string.close)) }
                 },
                 title = { Text(stringResource(R.string.pair_android_phone)) },
                 text = {
@@ -319,11 +321,6 @@ private fun SettingsScreen(
                         Text(
                             stringResource(R.string.pair_qr_hint),
                             style = MaterialTheme.typography.bodySmall
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.pairing_pin_display, pin),
-                            style = MaterialTheme.typography.headlineMedium
                         )
                         Spacer(Modifier.height(8.dp))
                         val bitmap = remember(url, channelVersion) { qrBitmap(url) }
@@ -354,7 +351,7 @@ private fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(8.dp))
-                        val bitmap = remember(url, channelVersion, senderUrl) { qrBitmap(url) }
+                        val bitmap = remember(url, channelVersion) { qrBitmap(url) }
                         if (bitmap != null) {
                             Image(
                                 bitmap = bitmap.asImageBitmap(),
@@ -367,21 +364,57 @@ private fun SettingsScreen(
             )
         }
 
-        if (resetConfirm) {
+        if (resetPairedConfirm) {
             AlertDialog(
-                onDismissRequest = { resetConfirm = false },
-                title = { Text(stringResource(R.string.reset_car_channel_title)) },
-                text = { Text(stringResource(R.string.reset_car_channel_body)) },
+                onDismissRequest = { resetPairedConfirm = false },
+                title = { Text(stringResource(R.string.reset_paired_devices_title)) },
+                text = { Text(stringResource(R.string.reset_paired_devices_body)) },
                 confirmButton = {
                     TextButton(onClick = {
-                        onResetChannel()
+                        onResetPairedDevices()
                         channelVersion++
                         devicesTick++
-                        resetConfirm = false
+                        resetPairedConfirm = false
                     }) { Text(stringResource(R.string.reset)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { resetConfirm = false }) {
+                    TextButton(onClick = { resetPairedConfirm = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            )
+        }
+
+        if (resetAppStep == 1) {
+            AlertDialog(
+                onDismissRequest = { resetAppStep = 0 },
+                title = { Text(stringResource(R.string.reset_app_title)) },
+                text = { Text(stringResource(R.string.reset_app_body)) },
+                confirmButton = {
+                    TextButton(onClick = { resetAppStep = 2 }) {
+                        Text(stringResource(R.string.continue_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { resetAppStep = 0 }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            )
+        }
+
+        if (resetAppStep == 2) {
+            AlertDialog(
+                onDismissRequest = { resetAppStep = 0 },
+                title = { Text(stringResource(R.string.reset_app_confirm_title)) },
+                text = { Text(stringResource(R.string.reset_app_confirm_body)) },
+                confirmButton = {
+                    TextButton(onClick = onResetApp) {
+                        Text(stringResource(R.string.reset))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { resetAppStep = 0 }) {
                         Text(stringResource(R.string.cancel))
                     }
                 }

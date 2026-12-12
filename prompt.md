@@ -1,9 +1,10 @@
-PinRouter
+Pinnacar
 
 
 Role
 
 You are a senior Android engineer (Kotlin, Jetpack Compose, Android intents, car head units). Simplicity is the top priority. Choose the simplest solution that works. Write complete, compilable code with no placeholders or TODOs.
+Product name: **Pinnacar** (HU). Phone companion: **Send to Car**. (Internal package/skills may still say pinrouter.)
 
 Simplicity Rules (Hard Limits)
 
@@ -29,11 +30,11 @@ Use only documented APIs. If a vendor scheme isn't documented, add // VERIFY ON 
 
 Background
 
-One shared car has an Android head unit (HU) with internet. Google Maps works on it. Drivers use both Android phones and iPhones, and they mostly share Google Maps links in WhatsApp. Running WhatsApp on the HU is ruled out: there's no spare phone number for the car, and nobody wants to link their personal account to it. Existing tools (GeoShare, ntfy, Send to Navigation, Map2Geo) each do one part. PinRouter does the whole job in one simple app.
+One shared car has an Android head unit (HU) with internet. Google Maps works on it. Drivers use both Android phones and iPhones, and they mostly share Google Maps links in WhatsApp. Running WhatsApp on the HU is ruled out: there's no spare phone number for the car, and nobody wants to link their personal account to it. Existing tools (GeoShare, ntfy, Send to Navigation, Map2Geo) each do one part. Pinnacar does the whole job in one simple app.
 
 How It Works
 
-1. Pair once: HU Settings shows a QR + 6-digit PIN. Android phones scan `pinrouter://pair#…` (secrets in fragment), enter the PIN, into Send to Car. iPhone/browser scan the web QR (`#t=&k=&s=`) into the hosted PWA.
+1. Pair once: HU Settings shows a QR (no PIN). Android phones scan `pinrouter://pair#…` (secrets in fragment) into Send to Car. iPhone/browser scan the web QR (`#t=&k=&s=`) into the hosted PWA. First pin from a new device needs HU Approve.
 2. Send: Android → system Share → Send to Car. iPhone/browser → paste into the PWA and Send.
 3. Delivery (Settings): **Online** (ntfy), **Local Wi‑Fi** (Android → HU LAN `POST /pin`), or **Auto** (local then ntfy). Ciphertext only on the wire.
 4. Receive: HU decrypts; first pin from a new `deviceId` asks Approve/Block. Then shows the pin card → map target buttons + Dismiss.
@@ -90,9 +91,9 @@ Features (v1, Complete List)
 5. Settings Screen
 
 • Delivery mode: Online / Local / Auto. LAN URL status.
-• Pairing QR (Android, with PIN) and web QR; Reset car channel.
+• Pairing QR (Android + web); first-device Approve on HU; Reset paired devices; Reset app (double confirm).
 • Paired devices list (Approve / Block / Revoke).
-• Google Maps Navigate or Preview; Radarbot package; relay server; web sender URL.
+• Google Maps Navigate or Preview; Radarbot package; relay server. Web pairing QR only (no URL field; secrets in fragment).
 
 Security & Privacy (Minimum Required)
 
@@ -122,7 +123,7 @@ Arabic + language picker already shipped by request.
 Shipped shape (operator truth; prefer README for build steps)
 
 • Modules: `:app` (HU), `:send` (phone Share), `:crypto` (AES-GCM v2), plus `sender/` PWA.
-• Delivery: online / local Wi‑Fi (Android) / auto. Device allowlist + PIN pairing.
+• Delivery: online / local Wi‑Fi (Android) / auto. Device allowlist (Approve gates accidental QR scans).
 • HU: Pin card + Settings. Phone: Main + Share. Relay FGS + boot + LocalPinServer.
 • JUnit: crypto, Parser, LinkExpander, pairing/publish helpers. CI: tests + assembleDebug/Release.
 • Hosted sender: GitHub Pages (see README).

@@ -84,7 +84,7 @@ class Prefs(context: Context) {
 
     fun keyBytes(): ByteArray = Base64.decode(keyBase64, Base64.NO_WRAP)
 
-    /** Creates a new topic + AES key. Returns Pair(topic, keyBase64). */
+    /** New topic + AES key; clears devices and replay history. Keeps other settings. */
     fun resetChannel(): Pair<String, String> {
         val newTopic = "pr_" + UUID.randomUUID().toString().replace("-", "")
         val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
@@ -100,20 +100,11 @@ class Prefs(context: Context) {
         return newTopic to keyB64
     }
 
-    fun newPairingPin(): String {
-        val pin = (100_000 + SecureRandom().nextInt(900_000)).toString()
-        prefs.edit().putString(KEY_PAIRING_PIN, pin).apply()
-        return pin
-    }
-
-    fun currentPairingPin(): String {
-        val existing = prefs.getString(KEY_PAIRING_PIN, null)
-        if (!existing.isNullOrBlank()) return existing
-        return newPairingPin()
-    }
-
-    fun clearPairingPin() {
-        prefs.edit().remove(KEY_PAIRING_PIN).apply()
+    /** Factory wipe: all prefs cleared, then a fresh channel. */
+    fun resetApp(): Pair<String, String> {
+        prefs.edit().clear().apply()
+        secure.edit().clear().apply()
+        return resetChannel()
     }
 
     fun lanBaseUrl(): String? {
@@ -123,18 +114,17 @@ class Prefs(context: Context) {
 
     /**
      * Deep link for Send to Car. Secrets live in the #fragment only.
-     * `pinrouter://pair#t=&k=&s=&m=&l=&ph=`
+     * `pinrouter://pair#t=&k=&s=&m=&l=`
+     * First pin from a new device still requires HU Approve (operator gate).
      */
-    fun pairingUrl(pin: String = currentPairingPin()): String {
+    fun pairingUrl(): String {
         val local = lanBaseUrl().orEmpty()
-        val ph = Crypto.pairingPinHash(pin, topic)
         val fragment = buildString {
             append("t=").append(Uri.encode(topic))
             append("&k=").append(Uri.encode(keyBase64))
             append("&s=").append(Uri.encode(relayServer.trimEnd('/')))
             append("&m=").append(Uri.encode(deliveryMode.wire))
             if (local.isNotBlank()) append("&l=").append(Uri.encode(local))
-            append("&ph=").append(Uri.encode(ph))
         }
         return "pinrouter://pair#$fragment"
     }
@@ -237,7 +227,6 @@ class Prefs(context: Context) {
         private const val KEY_SEEN_IDS = "seen_ids"
         private const val KEY_DELIVERY_MODE = "delivery_mode"
         private const val KEY_LOCAL_PORT = "local_port"
-        private const val KEY_PAIRING_PIN = "pairing_pin"
         private const val KEY_DEVICES = "devices"
         private const val MAX_SEEN = 200
 
@@ -271,7 +260,7 @@ class Prefs(context: Context) {
             }
         }
 
-        private fun isPrivateIpv4(host: String): Boolean {
+        fun isPrivateIpv4(host: String): Boolean {
             val p = host.split('.').mapNotNull { it.toIntOrNull() }
             if (p.size != 4) return false
             if (p[0] == 10) return true

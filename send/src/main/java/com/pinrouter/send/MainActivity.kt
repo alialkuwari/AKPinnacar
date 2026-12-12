@@ -1,15 +1,12 @@
 package com.pinrouter.send
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.text.InputType
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -20,7 +17,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var fromName: EditText
     private var languageReady = false
-    private var pendingPairing: PairingData? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -97,38 +93,9 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, R.string.invalid_pairing, Toast.LENGTH_LONG).show()
             return
         }
-        pendingPairing = parsed
-        promptForPin(parsed)
-    }
-
-    private fun promptForPin(data: PairingData) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = getString(R.string.pairing_pin_hint)
-            maxLines = 1
-        }
-        val pad = (24 * resources.displayMetrics.density).toInt()
-        val container = FrameLayout(this).apply {
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input)
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.pairing_pin_title)
-            .setMessage(R.string.pairing_pin_message)
-            .setView(container)
-            .setPositiveButton(R.string.pairing_pin_confirm) { _, _ ->
-                val pin = input.text?.toString().orEmpty()
-                if (Prefs.verifyPin(pin, data)) {
-                    prefs.savePairing(data)
-                    pendingPairing = null
-                    Toast.makeText(this, R.string.paired_ok, Toast.LENGTH_LONG).show()
-                    refreshStatus()
-                } else {
-                    Toast.makeText(this, R.string.pairing_pin_wrong, Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        prefs.savePairing(parsed)
+        Toast.makeText(this, R.string.paired_ok, Toast.LENGTH_LONG).show()
+        refreshStatus()
     }
 
     private fun refreshStatus() {

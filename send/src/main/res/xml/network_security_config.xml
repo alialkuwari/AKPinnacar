@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ntfy uses HTTPS. Cleartext is permitted so Auto/Local mode can POST to the HU
-  over private LAN HTTP (ciphertext is still AES-GCM end-to-end).
+  ntfy is HTTPS-only (enforced in Publisher).
+  Cleartext is permitted at the platform layer because Android NSC cannot express
+  RFC1918 CIDR allowlists; Publisher.postLocal rejects any non-private HTTP host.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />

@@ -41,7 +41,9 @@ Canonical files: `app/.../RelayService.kt`, `app/.../LocalPinServer.kt`,
 - Reject blank/oversized body before decrypt.
 - Decrypt via `:crypto` + `hasSeenId` / `markSeenId`.
 - Device allowlist: unknown `deviceId` → PENDING (Approve/Block); BLOCKED → drop; ALLOWED → targets.
-  PWA uses `deviceId=web`.
+  PWA uses per-browser `web_<uuid>` (legacy blank → `web`).
+- PENDING: notification only (no fullscreen intent / no bring-to-front).
+- Local server: bind private LAN IPv4 only; max 4 concurrent clients.
 - Broadcast `ACTION_PIN` with `setPackage`; register `RECEIVER_NOT_EXPORTED`.
   PendingIntents: `FLAG_IMMUTABLE`. Notifications `VISIBILITY_PRIVATE`.
 

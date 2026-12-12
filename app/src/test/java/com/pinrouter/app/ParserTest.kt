@@ -224,4 +224,23 @@ class ParserTest {
         val u = Parser.unwrapContinue("https://google.com?continue=https%3A%2F%2Fmaps.google.com%2F%3Fq%3D1%2C2")
         assertTrue(u.contains("maps.google.com"))
     }
+
+    /** WhatsApp native Google Maps share: short Plus Code in q= + sll= viewport coords. */
+    @Test
+    fun whatsAppMapsShortPlusCodeWithSll() {
+        val url =
+            "https://maps.google.com/maps?q=FF2W%2B3H7%2C%2BLusail%2C%2BQatar&sll=25.449716828589928,51.49610336869955"
+        val pin = Parser.parse(url)
+        assertTrue(pin.hasCoordinates, "expected coords from sll= (short Plus Code is not offline-resolved)")
+        assertEquals(25.449717, pin.lat, 0.000001)
+        assertEquals(51.496103, pin.lon, 0.000001)
+    }
+
+    /** Plain WhatsApp-style short Plus Code + locality — no offline coords; label falls back. */
+    @Test
+    fun shortPlusCodeWithLocalityNoCoords() {
+        val pin = Parser.parse("FF2W+3H7, Lusail, Qatar")
+        assertFalse(pin.hasCoordinates)
+        assertEquals("Shared pin", pin.label)
+    }
 }

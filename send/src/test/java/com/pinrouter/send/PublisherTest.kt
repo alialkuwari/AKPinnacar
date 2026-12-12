@@ -2,6 +2,7 @@ package com.pinrouter.send
 
 import com.pinrouter.crypto.Crypto
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -46,5 +47,15 @@ class PublisherTest {
         assertEquals("Lab", dec.label)
         assertEquals("Phone", dec.from)
         assertTrue(enc.isNotBlank())
+    }
+
+    @Test
+    fun lanHttp_allowsPrivateRejectsPublic() {
+        assertTrue(LanHttp.isAllowedLocalBase("http://192.168.1.5:8787"))
+        assertTrue(LanHttp.isAllowedLocalBase("http://10.0.2.2:8787"))
+        assertFalse(LanHttp.isAllowedLocalBase("http://example.com:8787"))
+        assertFalse(LanHttp.isAllowedLocalBase("https://192.168.1.5:8787"))
+        assertTrue(LanHttp.isHttpsRelay("https://ntfy.sh"))
+        assertFalse(LanHttp.isHttpsRelay("http://ntfy.sh"))
     }
 }

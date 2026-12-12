@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PinRouter</string>
+    <string name="app_name">جسر المواقع</string>
     <string name="channel_pins">نقاط واردة</string>
     <string name="channel_service">مستمع الترحيل</string>
     <string name="notification_listening">جارٍ الاستماع للنقاط…</string>
@@ -22,7 +22,7 @@
     <string name="from_link">رابط</string>
     <string name="show_web_pairing_qr">عرض رمز اقتران الويب (iOS / المتصفح)</string>
     <string name="pair_web_title">اقتران مرسل الويب / iOS</string>
-    <string name="pair_web_hint">افتح هذا الرابط في Safari على الآيفون (أو أي متصفح)، أو امسح الرمز. هواتف أندرويد يُفضَّل أن تستخدم «أرسل إلى السيارة».</string>
+    <string name="pair_web_hint">امسح هذا الرمز في Safari (أو أي متصفح). الرابط يبقى في الرمز فقط — لا يُعرض هنا. هواتف أندرويد يُفضَّل أن تستخدم «أرسل إلى السيارة».</string>
 
     <string name="target_google_maps">خرائط Google</string>
     <string name="target_yandex_maps">خرائط ياندكس</string>
@@ -45,22 +45,27 @@
     <string name="car_channel">قناة السيارة</string>
     <string name="topic_label">الموضوع: %1$s</string>
     <string name="show_pairing_qr">عرض رمز الاقتران (تطبيق أندرويد)</string>
-    <string name="pairing_pin_display">رمز PIN: %1$s</string>
-    <string name="reset_car_channel">إعادة تعيين قناة السيارة</string>
-    <string name="reset_car_channel_title">إعادة تعيين قناة السيارة؟</string>
-    <string name="reset_car_channel_body">ستتوقف اقترانات الهواتف القديمة. سيتم إنشاء موضوع ومفتاح تشفير جديدين.</string>
+    <string name="reset_paired_devices">إعادة تعيين الأجهزة المقترنة</string>
+    <string name="reset_paired_devices_title">إعادة تعيين الأجهزة المقترنة؟</string>
+    <string name="reset_paired_devices_body">يُمسح كل جهاز ويُنشأ موضوع ومفتاح تشفير جديدان. يجب على الهواتف مسح رمز QR من جديد. تُحفظ بقية إعدادات التطبيق.</string>
+    <string name="reset_app">إعادة تعيين التطبيق</string>
+    <string name="reset_app_title">إعادة تعيين التطبيق بالكامل؟</string>
+    <string name="reset_app_body">سيمسح كل الإعدادات والأجهزة المقترنة ومفتاح التشفير. تعود اللغة إلى إعداد النظام. ستحتاج إلى اقتران الهواتف من جديد.</string>
+    <string name="reset_app_confirm_title">هل أنت متأكد؟</string>
+    <string name="reset_app_confirm_body">لا يمكن التراجع عن هذا. إعادة تعيين كل شيء إلى الإعدادات الافتراضية؟</string>
+    <string name="continue_action">متابعة</string>
     <string name="reset">إعادة تعيين</string>
     <string name="cancel">إلغاء</string>
     <string name="close">إغلاق</string>
 
     <string name="paired_devices">الأجهزة المقترنة</string>
-    <string name="paired_devices_hint">أول نقطة من هاتف جديد تحتاج موافقة. الإلغاء يحظر ذلك الجهاز دون إعادة تعيين القناة كلها.</string>
+    <string name="paired_devices_hint">بعد مسح الهاتف لرمز QR، أول نقطة منه تحتاج موافقة هنا (لمنع المسح العرضي). الإلغاء يزيل جهازاً واحداً دون تدوير مفتاح الاقتران.</string>
     <string name="no_devices">لا توجد أجهزة بعد</string>
     <string name="device_approve">موافقة</string>
     <string name="device_block">حظر</string>
     <string name="device_revoke">إلغاء</string>
     <string name="device_pending_status">بانتظار موافقة الجهاز…</string>
-    <string name="device_pending_prompt">السماح بالنقاط من %1$s؟</string>
+    <string name="device_pending_prompt">جهاز جديد يريد الإرسال. الموافقة على %1$s؟</string>
 
     <string name="google_maps_section">خرائط Google</string>
     <string name="maps_navigate">تنقّل</string>
@@ -71,8 +76,7 @@
     <string name="radarbot_package">حزمة راداربوت</string>
 
     <string name="relay_server_url">عنوان خادم الترحيل</string>
-    <string name="ios_web_sender_url">رابط مرسل الويب / iOS (اختياري)</string>
 
     <string name="pair_android_phone">اقتران هاتف أندرويد</string>
-    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة»، امسح الرمز بكاميرا الهاتف، ثم أدخل رمز PIN هذا على الهاتف.</string>
+    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة» وامسح الرمز بكاميرا الهاتف. أول نقطة من ذلك الهاتف ما زالت تحتاج موافقة في السيارة.</string>
 </resources>

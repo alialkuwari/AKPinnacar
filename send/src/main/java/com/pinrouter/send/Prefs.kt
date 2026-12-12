@@ -3,7 +3,6 @@ package com.pinrouter.send
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
-import com.pinrouter.crypto.Crypto
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -13,8 +12,7 @@ data class PairingData(
     val keyBase64: String,
     val server: String,
     val mode: DeliveryMode,
-    val localUrl: String,
-    val pinHash: String
+    val localUrl: String
 )
 
 class Prefs(context: Context) {
@@ -160,7 +158,7 @@ class Prefs(context: Context) {
         fun parsePairingUri(uri: Uri): PairingData? =
             parsePairingLink(uri.toString())
 
-        /** JVM-safe pairing parser — secrets from #fragment (query fallback for old QRs). */
+        /** JVM-safe pairing parser — secrets only from #fragment (never query). */
         fun parsePairingLink(link: String): PairingData? {
             val uri = try {
                 java.net.URI(link.trim())
@@ -169,18 +167,20 @@ class Prefs(context: Context) {
             }
             if (uri.scheme != "pinrouter" || uri.host != "pair") return null
             val frag = parseQuery(uri.rawFragment)
-            val q = parseQuery(uri.rawQuery)
-            fun param(name: String): String =
-                frag[name]?.trim().orEmpty().ifBlank { q[name]?.trim().orEmpty() }
+            fun param(name: String): String = frag[name]?.trim().orEmpty()
 
             val topic = param("t")
             val key = param("k")
             val server = param("s").ifBlank { DEFAULT_SERVER }.trimEnd('/')
             val mode = DeliveryMode.fromWire(param("m"))
-            val localUrl = param("l").trimEnd('/')
-            val pinHash = param("ph")
+            val localRaw = param("l").trimEnd('/')
+            val localUrl = when {
+                localRaw.isBlank() -> ""
+                LanHttp.isAllowedLocalBase(localRaw) -> localRaw
+                else -> "" // drop non-private / non-http l=
+            }
             if (topic.isBlank() || key.isBlank()) return null
-            if (pinHash.isBlank()) return null
+            if (!LanHttp.isHttpsRelay(server)) return null
             val keyBytes = try {
                 java.util.Base64.getDecoder().decode(key)
             } catch (_: Exception) {
@@ -190,15 +190,11 @@ class Prefs(context: Context) {
             return PairingData(
                 topic = topic,
                 keyBase64 = key,
-                server = server.ifBlank { DEFAULT_SERVER },
+                server = server,
                 mode = mode,
-                localUrl = localUrl,
-                pinHash = pinHash
+                localUrl = localUrl
             )
         }
-
-        fun verifyPin(pin: String, data: PairingData): Boolean =
-            Crypto.verifyPairingPin(pin, data.topic, data.pinHash)
 
         private fun parseQuery(raw: String?): Map<String, String> {
             if (raw.isNullOrBlank()) return emptyMap()

@@ -94,7 +94,8 @@ class RelayService : Service() {
         val mode = prefs.deliveryMode
         val needLocal = mode == DeliveryMode.LOCAL || mode == DeliveryMode.AUTO
         if (!needLocal) return
-        val server = LocalPinServer(prefs.localPort) { body ->
+        val bindHost = Prefs.ipv4LanAddress() ?: return
+        val server = LocalPinServer(prefs.localPort, bindHost) { body ->
             ingestCiphertext(body)
         }
         localServer = server
@@ -233,7 +234,10 @@ class RelayService : Service() {
         if (PinActivity.isInForeground) return
 
         showPinNotification(payload, deviceStatus)
-        bringPinUiToFront(payload, deviceStatus)
+        // PENDING: notification only — no fullscreen / bring-to-front (accidental QR spam).
+        if (deviceStatus != DeviceStatus.PENDING) {
+            bringPinUiToFront(payload, deviceStatus)
+        }
     }
 
     private fun pinOpenIntent(payload: PinPayload, deviceStatus: DeviceStatus): Intent {
@@ -290,20 +294,28 @@ class RelayService : Service() {
         } else {
             getString(R.string.notification_tap_to_open)
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_PINS)
+        val pending = deviceStatus == DeviceStatus.PENDING
+        val builder = NotificationCompat.Builder(this, CHANNEL_PINS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(
+                if (pending) NotificationCompat.PRIORITY_DEFAULT
+                else NotificationCompat.PRIORITY_HIGH
+            )
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .setDefaults(Notification.DEFAULT_ALL)
             .setContentIntent(pi)
-            .setFullScreenIntent(pi, true)
-            .build()
+        if (pending) {
+            builder.setDefaults(Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)
+        } else {
+            builder
+                .setDefaults(Notification.DEFAULT_ALL)
+                .setFullScreenIntent(pi, true)
+        }
         getSystemService(NotificationManager::class.java)
-            .notify(NOTIF_PIN_BASE + (payload.id.hashCode() and 0xFFFF), notification)
+            .notify(NOTIF_PIN_BASE + (payload.id.hashCode() and 0xFFFF), builder.build())
     }
 
     private fun ensureChannels() {
