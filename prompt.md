@@ -126,4 +126,4 @@ Shipped shape (operator truth; prefer README for build steps)
 • Delivery: online / local Wi‑Fi (Android) / auto. Device allowlist (Approve gates accidental QR scans).
 • HU: Pin card + Settings. Phone: Main + Share. Relay FGS + boot + LocalPinServer.
 • JUnit: crypto, Parser, LinkExpander, pairing/publish helpers. CI: tests + assembleDebug/Release.
-• Hosted sender: GitHub Pages (see README).
+• Web/iOS sender: HU local HTTPS (bundled `sender/`); not GitHub Pages.
