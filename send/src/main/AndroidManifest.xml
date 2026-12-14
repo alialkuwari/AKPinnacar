@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Read local adapter name when permitted; otherwise Settings.Global.DEVICE_NAME / MODEL. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
         android:name=".SendApp"
@@ -27,17 +30,19 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="pinrouter" android:host="pair" />
+                <data android:scheme="pinnacar" android:host="pair" />
             </intent-filter>
         </activity>
 
-        <!-- WhatsApp / Maps / Chrome → Share → Send to Car -->
+        <!-- WhatsApp / Maps / Chrome → Share → Pinnacar Client.
+             Disabled until paired (AOSP Email / CommonsWare pattern: hide unusable SEND targets). -->
         <activity
             android:name=".ShareActivity"
+            android:enabled="false"
             android:exported="true"
             android:excludeFromRecents="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.SendToCar.Translucent">
+            android:theme="@style/Theme.SendToCar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

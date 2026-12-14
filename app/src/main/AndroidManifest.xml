@@ -30,20 +30,20 @@
     </queries>
 
     <application
-        android:name=".PinRouterApp"
+        android:name=".PinnacarApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:theme="@style/Theme.PinRouter"
+        android:theme="@style/Theme.Pinnacar"
         android:usesCleartextTraffic="false">
 
         <activity
             android:name=".PinActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.PinRouter">
+            android:theme="@style/Theme.Pinnacar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -65,7 +65,7 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:parentActivityName=".PinActivity"
-            android:theme="@style/Theme.PinRouter" />
+            android:theme="@style/Theme.Pinnacar" />
 
         <service
             android:name=".RelayService"

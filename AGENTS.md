@@ -1,15 +1,15 @@
 # Agent notes — Pinnacar / AKPinnacar
 
-Read `prompt.md` and `.cursor/rules/pinrouter-simplicity.mdc` first.
+Read `prompt.md` and `.cursor/rules/pinnacar-simplicity.mdc` first.
 
 ## Skills to load
 
 | When | Skill |
 |------|--------|
-| Any Pinnacar task | `.cursor/skills/pinrouter` |
-| Relay / FGS / ntfy / notifications | `.cursor/skills/pinrouter-relay` |
-| AES-GCM / WIRE_VERSION / pairing fragment | `.cursor/skills/pinrouter-crypto-wire` |
-| Targets / geo: / share / pair intents | `.cursor/skills/pinrouter-nav-targets` |
+| Any Pinnacar task | `.cursor/skills/pinnacar` |
+| Relay / FGS / ntfy / notifications | `.cursor/skills/pinnacar-relay` |
+| AES-GCM / WIRE_VERSION / pairing fragment | `.cursor/skills/pinnacar-crypto-wire` |
+| Targets / geo: / share / pair intents | `.cursor/skills/pinnacar-nav-targets` |
 
 Optional installed generics under `.agents/skills/` (see `skills-lock.json`): use `android-intent-security`, `android-permissions-security`, or `gradle-run` when those topics apply. Do not pull in adaptive layouts, Hilt, or screenshot E2E stacks unless the user asks.
 

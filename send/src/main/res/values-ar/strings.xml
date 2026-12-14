@@ -1,25 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">أرسل إلى السيارة</string>
-    <string name="how_to">1. في السيارة: الإعدادات → عرض رمز الاقتران (لاحظ رمز PIN)\n2. امسح الرمز بكاميرا هذا الهاتف → أدخل PIN\n3. واتساب → مشاركة → أرسل إلى السيارة</string>
-    <string name="your_name">اسمك (يظهر في السيارة)</string>
-    <string name="name_hint">مثال: سارة</string>
-    <string name="unpair">إلغاء اقتران هذا الهاتف</string>
+    <string name="close">إغلاق</string>
+    <string name="close_arrow">← إغلاق</string>
+    <string name="cancel">إلغاء</string>
+
+    <string name="wizard_title">اربط جهازاً بسيارة</string>
+    <string name="wizard_body">يعمل «أرسل إلى السيارة» بعد الاقتران بجسر المواقع على شاشة السيارة.\n\n1. في السيارة: الإعدادات → عرض رمز اقتران أندرويد\n2. امسح الرمز بكاميرا هذا الجهاز\n3. شارك رابط خريطة → اختر السيارة → وافق في السيارة أول مرة\n\nيمكنك اقتران أكثر من سيارة. حتى ذلك الحين يبقى خيار المشاركة مخفياً.</string>
+    <string name="wizard_status">بانتظار مسح رمز الاقتران…</string>
+
+    <string name="how_to_paired">جاهز: واتساب / الخرائط / المتصفح → مشاركة → أرسل إلى السيارة → اختر سيارة.</string>
+    <string name="paired_next_steps">التالي: شارك رابط خرائط Google مرة. في السيارة اضغط موافقة في المرة الأولى.</string>
+    <string name="paired_status">مقترن بـ %1$d سيارة ✓</string>
+    <string name="paired_status_detail">المشاركة تختار سيارة. متصل = السيارة أجابت مؤخراً.</string>
+    <string name="paired_cars">السيارات المقترنة</string>
+    <string name="add_car_hint">أضف سيارة أخرى: امسح رمز اقترانها بهذا التطبيق.</string>
+    <string name="car_rename">إعادة تسمية</string>
+    <string name="car_unpair">إلغاء الاقتران</string>
+    <string name="car_refresh">تحقق من الاتصال</string>
+    <string name="car_status_connected">متصل</string>
+    <string name="car_status_paired">مقترن</string>
+    <string name="car_checking">جارٍ التحقق…</string>
+
+    <string name="share_pick_car">الإرسال إلى أي سيارة؟</string>
+    <string name="share_probing">جارٍ التحقق من السيارات المتصلة…</string>
+    <string name="share_sending">جارٍ الإرسال إلى %1$s…</string>
+
+    <string name="device_name">اسم الجهاز (يظهر في السيارات)</string>
+    <string name="name_hint">من البلوتوث / اسم جهاز النظام</string>
+    <string name="unpair_confirm_title">إلغاء اقتران هذه السيارة؟</string>
+    <string name="unpair_confirm_body">سيتوقف هذا الجهاز عن الإرسال إلى %1$s. تختفي السيارة من المشاركة حتى تمسح رمزها مجدداً.</string>
+    <string name="unpair_confirm_action">إلغاء الاقتران</string>
+    <string name="unpairing">جارٍ إلغاء الاقتران…</string>
     <string name="unpaired">تم إلغاء الاقتران</string>
+    <string name="revoked_repair">مرفوض: أُلغي هذا الجهاز على السيارة. أُزيلت السيارة — امسح رمز QR للاقتران من جديد.</string>
     <string name="invalid_pairing">رابط اقتران غير صالح</string>
-    <string name="paired_ok">تم الاقتران بالسيارة ✓</string>
-    <string name="paired_status_mode">مقترن ✓\nالموضوع: %1$s\nالخادم: %2$s\nالوضع: %3$s\nمحلي: %4$s</string>
-    <string name="not_paired">غير مقترن — امسح رمز السيارة بكاميرا هذا الهاتف.</string>
-    <string name="scan_qr_first">افتح «أرسل إلى السيارة» وامسح رمز السيارة أولاً</string>
+    <string name="paired_ok">تم الاقتران ✓ — مشاركة → أرسل إلى السيارة متاح</string>
+    <string name="paired_ok_added">أُضيفت السيارة ✓</string>
+    <string name="not_paired">غير مقترن</string>
+    <string name="scan_qr_first">اقترن بسيارة أولاً — افتح «أرسل إلى السيارة» وامسح رمز السيارة</string>
     <string name="no_link">لا يوجد رابط للإرسال</string>
     <string name="sending">جارٍ الإرسال إلى السيارة…</string>
     <string name="sent_ok">أُرسل إلى السيارة ✓</string>
+    <string name="send_unreachable">السيارة لم تستجب — غير متصلة أو غير قابلة للوصول</string>
+    <string name="send_network">تعذّر الوصول للترحيل / الشبكة</string>
     <string name="send_queued">تعذّر الوصول للسيارة — في قائمة الانتظار لإعادة المحاولة</string>
-    <string name="pairing_pin_title">أدخل رمز السيارة</string>
-    <string name="pairing_pin_message">اكتب رمز PIN المكوّن من 6 أرقام الظاهر على شاشة السيارة.</string>
-    <string name="pairing_pin_hint">رمز من 6 أرقام</string>
-    <string name="pairing_pin_confirm">اقتران</string>
-    <string name="pairing_pin_wrong">رمز PIN غير صحيح</string>
     <string name="language">اللغة</string>
     <string name="language_system">لغة النظام</string>
     <string name="language_english">English</string>

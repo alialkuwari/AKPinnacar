@@ -8,7 +8,7 @@ $PH = 'emulator-5562'
 $Root = Split-Path (Split-Path $PSScriptRoot)
 $ZX = 'C:\Users\aak\.gradle\caches\modules-2\files-2.1\com.google.zxing\core\3.5.3\ca1349214a356cd7958651b2d5a0e1f3811a9c4b\core-3.5.3.jar'
 $Lab = Join-Path $Root 'tools\lab'
-$Work = Join-Path $env:TEMP 'pinrouter-live'
+$Work = Join-Path $env:TEMP 'pinnacar-live'
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 
 function AdbHu { & adb -s $HU @args }
@@ -47,11 +47,11 @@ function Tap([string]$Serial, [int]$X, [int]$Y) {
 }
 
 Write-Host '=== Grant notifications (HU) ==='
-AdbHu shell pm grant com.pinrouter.app android.permission.POST_NOTIFICATIONS 2>$null
+AdbHu shell pm grant com.pinnacar.app android.permission.POST_NOTIFICATIONS 2>$null
 
 Write-Host '=== Launch PinActivity → Settings on HU ==='
-AdbHu shell am force-stop com.pinrouter.app
-AdbHu shell am start -n com.pinrouter.app/.PinActivity
+AdbHu shell am force-stop com.pinnacar.app
+AdbHu shell am start -n com.pinnacar.app/.PinActivity
 Start-Sleep -Seconds 3
 
 $xml0 = Join-Path $Work 'hu0.xml'
@@ -110,7 +110,7 @@ $png = Join-Path $Work 'hu-qr.png'
 Remove-Item -LiteralPath $png -Force -ErrorAction SilentlyContinue
 & cmd /c "adb -s $HU exec-out screencap -p > `"$png`""
 $pairUrl = & java -cp "$Lab;$ZX" DecodeQr $png
-if (-not $pairUrl -or $pairUrl -notmatch '^pinrouter://pair') {
+if (-not $pairUrl -or $pairUrl -notmatch '^pinnacar://pair') {
   throw "QR decode failed: $pairUrl"
 }
 if ($pairUrl -match '[?&#]ph=') { throw "QR still contains PIN hash ph=: $pairUrl" }
@@ -126,7 +126,7 @@ if (-not $close) { $close = FindCenter $xml2 'إغلاق' }
 if ($close) { Tap $HU $close.X $close.Y; Start-Sleep -Seconds 1 }
 
 Write-Host '=== Pair on phone (VIEW, no PIN) ==='
-AdbPh shell am force-stop com.pinrouter.send
+AdbPh shell am force-stop com.pinnacar.send
 $urlFile = Join-Path $Work 'pair.url'
 [System.IO.File]::WriteAllText($urlFile, $pairUrl)
 AdbPh push $urlFile /data/local/tmp/pair.url | Out-Null
@@ -143,12 +143,12 @@ if (-not $paired) {
 Write-Host 'Phone paired OK'
 
 Write-Host '=== Bring HU pin activity to front ==='
-AdbHu shell am start -n com.pinrouter.app/.PinActivity
+AdbHu shell am start -n com.pinnacar.app/.PinActivity
 Start-Sleep -Seconds 1
 
 Write-Host '=== Send map link from phone ==='
 $shareText = 'https://maps.google.com/?q=25.2854,51.5310'
-AdbPh shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT $shareText -n com.pinrouter.send/.ShareActivity
+AdbPh shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT $shareText -n com.pinnacar.send/.ShareActivity
 Start-Sleep -Seconds 5
 
 Write-Host '=== Wait for pin / approve on HU ==='
@@ -158,8 +158,8 @@ while ((Get-Date) -lt $deadline) {
   $xmlH = Join-Path $Work 'hu-pin.xml'
   DumpUi $HU $xmlH
   $raw = Get-Content -Raw $xmlH
-  $approve = FindCenter $xmlH 'Approve'
-  if (-not $approve) { $approve = FindCenter $xmlH 'موافقة' }
+  $approve = FindCenter $xmlH 'Approve' -Exact
+  if (-not $approve) { $approve = FindCenter $xmlH 'موافقة' -Exact }
   if ($approve) {
     Write-Host "Approving device at $($approve.X),$($approve.Y)"
     Tap $HU $approve.X $approve.Y

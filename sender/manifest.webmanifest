@@ -1,6 +1,6 @@
 {
-  "name": "Send to Car",
-  "short_name": "PinRouter",
+  "name": "Pinnacar Client",
+  "short_name": "Pinnacar",
   "description": "Share a map link from WhatsApp to the car head unit",
   "start_url": "./index.html",
   "scope": "./",

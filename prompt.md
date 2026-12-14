@@ -4,7 +4,7 @@ Pinnacar
 Role
 
 You are a senior Android engineer (Kotlin, Jetpack Compose, Android intents, car head units). Simplicity is the top priority. Choose the simplest solution that works. Write complete, compilable code with no placeholders or TODOs.
-Product name: **Pinnacar** (HU). Phone companion: **Send to Car**. (Internal package/skills may still say pinrouter.)
+Product names: **Pinnacar Server** (head unit) and **Pinnacar Client** (phone). Arabic UI keeps its existing translated labels (do not replace them with English).
 
 Simplicity Rules (Hard Limits)
 
@@ -16,7 +16,7 @@ Simplicity Rules (Hard Limits)
 
 Required Skills & References
 
-Project skills (prefer these): `pinrouter`, `pinrouter-relay`, `pinrouter-crypto-wire`, `pinrouter-nav-targets`. Rule: `.cursor/rules/pinrouter-simplicity.mdc`.
+Project skills (prefer these): `pinnacar`, `pinnacar-relay`, `pinnacar-crypto-wire`, `pinnacar-nav-targets`. Rule: `.cursor/rules/pinnacar-simplicity.mdc`.
 Use only documented APIs. If a vendor scheme isn't documented, add // VERIFY ON DEVICE and always fall back to geo:.
 • Kotlin + coroutines, Jetpack Compose (Material 3)
 • Android intents and package visibility (<queries>, resolveActivity)
@@ -34,8 +34,8 @@ One shared car has an Android head unit (HU) with internet. Google Maps works on
 
 How It Works
 
-1. Pair once: HU Settings shows a QR (no PIN). Android phones scan `pinrouter://pair#…` (secrets in fragment) into Send to Car. iPhone/browser scan the web QR (`#t=&k=&s=`) into the hosted PWA. First pin from a new device needs HU Approve.
-2. Send: Android → system Share → Send to Car. iPhone/browser → paste into the PWA and Send.
+1. Pair once: HU Settings shows a QR (no PIN). Android phones scan `pinnacar://pair#…` (secrets in fragment) into Pinnacar Client. iPhone/browser scan the web QR (`#t=&k=&s=`) into the HU local HTTPS PWA. First pin from a new device needs HU Approve.
+2. Send: Android → system Share → Pinnacar Client. iPhone/browser → paste into the PWA and Send.
 3. Delivery (Settings): **Online** (ntfy), **Local Wi‑Fi** (Android → HU LAN `POST /pin`), or **Auto** (local then ntfy). Ciphertext only on the wire.
 4. Receive: HU decrypts; first pin from a new `deviceId` asks Approve/Block. Then shows the pin card → map target buttons + Dismiss.
 5. Open: Tapping a button launches that app with the destination.

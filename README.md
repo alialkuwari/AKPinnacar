@@ -2,7 +2,7 @@
 
 Android **head-unit** app that receives encrypted map pins over [ntfy](https://ntfy.sh) and opens Google Maps / Yandex with one tap.
 
-Android **phones** use a tiny companion app, **Send to Car**, in the system share sheet (WhatsApp → Share → Send to Car). No browser.
+Android **phones** use a tiny companion app, **Pinnacar Client**, in the system share sheet (WhatsApp → Share → Pinnacar Client). No browser.
 
 ## Build
 
@@ -14,8 +14,8 @@ Requirements: Android SDK, JDK 17.
 
 | APK | Path |
 |-----|------|
-| Head unit (Pinnacar) | `app/build/outputs/apk/debug/app-debug.apk` |
-| Phone (Send to Car) | `send/build/outputs/apk/debug/send-debug.apk` |
+| Head unit (Pinnacar Server) | `app/build/outputs/apk/debug/Pinnacar_HUT_<version>.apk` |
+| Phone (Pinnacar Client) | `send/build/outputs/apk/debug/Pinnacar_Phone_<version>.apk` |
 
 Shared AES-GCM wire format lives in the `:crypto` module (keep in sync with `sender/index.html` `WIRE_VERSION`).
 
@@ -26,19 +26,19 @@ Release builds enable R8 minify. Both `:app` and `:send` load signing from a loc
 1. Create a keystore (once):
 
 ```bash
-keytool -genkey -v -keystore pinrouter.keystore -alias pinrouter -keyalg RSA -keysize 2048 -validity 10000
+keytool -genkey -v -keystore pinnacar.keystore -alias pinnacar -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 2. Copy [`keystore.properties.example`](keystore.properties.example) → `keystore.properties` (gitignored) and fill in:
 
 ```properties
-PINROUTER_STORE_FILE=pinrouter.keystore
-PINROUTER_STORE_PASSWORD=…
-PINROUTER_KEY_ALIAS=pinrouter
-PINROUTER_KEY_PASSWORD=…
+PINNACAR_STORE_FILE=pinnacar.keystore
+PINNACAR_STORE_PASSWORD=…
+PINNACAR_KEY_ALIAS=pinnacar
+PINNACAR_KEY_PASSWORD=…
 ```
 
-You can also set the same `PINROUTER_*` keys in `~/.gradle/gradle.properties` or the environment. Shared logic: [`gradle/pinrouter-signing.gradle`](gradle/pinrouter-signing.gradle).
+You can also set the same `PINNACAR_*` keys in `~/.gradle/gradle.properties` or the environment. Shared logic: [`gradle/pinnacar-signing.gradle`](gradle/pinnacar-signing.gradle).
 
 3. Build:
 
@@ -55,28 +55,24 @@ Without `keystore.properties`, `assembleRelease` still runs but the APK is **uns
 
 ## Android phone → car (no browser)
 
-1. Install **Send to Car** on the phone: `adb install -r send/build/outputs/apk/debug/send-debug.apk`
-2. Install **Pinnacar** on the HU; open Settings → pick **Delivery mode** → **Show pairing QR (Android app)**.
+1. Install **Pinnacar Client** on the phone: `adb install -r send/build/outputs/apk/debug/Pinnacar_Phone_1.2.0.apk`
+2. Install **Pinnacar Server** on the HU; open Settings → pick **Delivery mode** → **Show pairing QR (Android app)**.
 3. Scan the QR with the phone camera → **Paired ✓** (no PIN).
 4. First pin from that phone: HU asks **Approve** / **Block** (gates accidental QR scans).
-5. WhatsApp (or Maps/Chrome): **Share** → **Send to Car** → toast **Sent to car ✓** (or queued if offline).
+5. WhatsApp (or Maps/Chrome): **Share** → **Pinnacar Client** → toast **Sent to car ✓** (or queued if offline).
 6. HU pin card → tap Google Maps / Yandex / …
 
-Pairing uses `pinrouter://pair#t&k&s&m&l` (secrets in the **fragment** only; AES key never goes to a web server).
+Pairing uses `pinnacar://pair#t&k&s&m&l&c` (secrets in the **fragment** only; AES key never goes to a web server). `c` pins the HU TLS certificate for Local HTTPS.
 
-**Delivery modes (HU Settings):** Online (ntfy) · Local Wi‑Fi (Android→HU LAN) · Auto (local then ntfy). iPhone/PWA is online-only.
+**Delivery modes (HU Settings):** Online (ntfy) · Local Wi‑Fi (Android→HU LAN HTTPS + HMAC) · Auto (local then ntfy).
 
-For **iOS / browser**, use the hosted PWA:
-
-**https://alialkuwari.github.io/AKPinnacar/**
-
-On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Prefer **Send to Car** on Android.
+For **iOS / browser** (interim until a native iOS app): set HU to Local or Auto on car Wi‑Fi, then **Show web pairing QR**. The HU serves the sender over **local HTTPS** (self-signed CA). Browse after accepting the cert, or install `/ca.crt` once (iOS: Full Trust) for a durable Home Screen PWA. After pairing, Online sends go via ntfy from anywhere. Prefer **Pinnacar Client** on Android.
 
 ## Sideload on the head unit
 
 1. Enable developer options and USB debugging.
-2. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
-3. Open Pinnacar once and grant notifications if asked.
+2. `adb install -r app/build/outputs/apk/debug/Pinnacar_HUT_1.2.0.apk`
+3. Open Pinnacar Server once and grant notifications if asked.
 4. The relay listener starts on open and on boot.
 
 ## Settings (HU)
@@ -90,23 +86,23 @@ On the HU: Settings → **Show web pairing QR** (fragment `#t=&k=&s=`). Prefer *
 - **H9 Yandex** — Automotive Navi `ru.yandex.yandexnavi.auto`, then phone Yandex packages.
 - Future nav apps: append a `NavAppSpec` in `Targets` — installed packages become chooser buttons automatically.
 - **Relay server** — default `https://ntfy.sh`.
-- **Web / iOS pairing QR** — embeds the hosted sender + secret fragment; address is not shown on screen.
+- **Web / iOS pairing QR** — HU local HTTPS sender + secret fragment (needs car Wi‑Fi / Local|Auto); shows cert fingerprint; optional `/ca.crt`.
 
 ### WhatsApp share (what we use)
 
 | User sees | Android intent | Our app |
 |-----------|----------------|---------|
 | **Share / Send to** | `ACTION_SEND` + `text/plain` | **Yes** — `ShareActivity` |
-| Open with | `ACTION_VIEW` | Only for pairing (`pinrouter://pair`) |
+| Open with | `ACTION_VIEW` | Only for pairing (`pinnacar://pair`) |
 
-Lab: open the **system Share sheet** (no `-n` component), then **Send to Car** → **Just once**:
+Lab: open the **system Share sheet** (no `-n` component), then **Pinnacar Client** → **Just once**:
 
 ```powershell
 adb -s emulator-5562 shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://maps.google.com/?q=25.3,51.5"
-# then tap Send to Car / Just once on the phone emulator
+# then tap Pinnacar Client / Just once on the phone emulator
 ```
 
-Real phone: WhatsApp → Share → **Send to Car**.
+Real phone: WhatsApp → Share → **Pinnacar Client**.
 
 ### When a pin arrives (HU)
 
@@ -119,7 +115,7 @@ Real phone: WhatsApp → Share → **Send to Car**.
 
 ### Language / RTL
 
-Both **Pinnacar** (HU) and **Send to Car** support:
+Both **Pinnacar Server** and **Pinnacar Client** support:
 
 - **System default** (auto-detect device locale; Arabic → RTL)
 - **English**
@@ -147,9 +143,9 @@ CI runs the same on push/PR to `main` (see `.github/workflows/android.yml`).
 
 ```powershell
 .\gradlew.bat assembleDebug
-.\tools\lab\Start-PinRouterLab.ps1
+.\tools\lab\Start-PinnacarLab.ps1
 # on Phone AVD:
-adb -s emulator-5562 install -r send\build\outputs\apk\debug\send-debug.apk
+adb -s emulator-5562 install -r send\build\outputs\apk\debug\Pinnacar_Phone_1.2.0.apk
 ```
 
 See [tools/lab/README.md](tools/lab/README.md).

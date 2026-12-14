@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PinRouter"
+rootProject.name = "Pinnacar"
 include(":crypto")
 include(":app")
 include(":send")

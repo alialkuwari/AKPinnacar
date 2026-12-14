@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.pinrouter.crypto"
+    namespace = "com.pinnacar.crypto"
     compileSdk = 35
 
     defaultConfig {

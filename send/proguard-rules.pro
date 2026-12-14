@@ -1,5 +1,5 @@
--keep class com.pinrouter.crypto.** { *; }
--keep class com.pinrouter.send.ShareActivity { *; }
--keep class com.pinrouter.send.MainActivity { *; }
+-keep class com.pinnacar.crypto.** { *; }
+-keep class com.pinnacar.send.ShareActivity { *; }
+-keep class com.pinnacar.send.MainActivity { *; }
 -keep class androidx.security.crypto.** { *; }
 -keep class com.google.crypto.tink.** { *; }

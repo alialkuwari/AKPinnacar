@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.pinrouter.send"
+    namespace = "com.pinnacar.send"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pinrouter.send"
+        applicationId = "com.pinnacar.send"
         minSdk = 26
         targetSdk = 35
         versionCode = 3
@@ -36,6 +36,15 @@ android {
     }
 }
 
+// Sideload-friendly names: Pinnacar_Phone_<version>.apk
+android.applicationVariants.configureEach {
+    val ver = versionName
+    outputs.configureEach {
+        (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+            .outputFileName = "Pinnacar_Phone_${ver}.apk"
+    }
+}
+
 dependencies {
     implementation(project(":crypto"))
     implementation("androidx.core:core-ktx:1.15.0")
@@ -51,4 +60,4 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
-apply(from = rootProject.file("gradle/pinrouter-signing.gradle"))
+apply(from = rootProject.file("gradle/pinnacar-signing.gradle"))

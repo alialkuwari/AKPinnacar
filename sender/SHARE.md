@@ -2,18 +2,16 @@
 
 ## Android (preferred)
 
-Use the native **Send to Car** app (`:send` module) — WhatsApp → Share → Send to Car. No browser.
+Use the native **Pinnacar Client** app (`:send` module) — WhatsApp → Share → Pinnacar Client. No browser.
 
 See root [README.md](../README.md).
 
-## iOS / web
+## iOS / web (interim)
 
-Hosted PWA (GitHub Pages):
+The HU serves this sender over **local HTTPS** (self-signed CA + IP SAN). Pair once on car Wi‑Fi; Online ntfy works afterward from anywhere.
 
-**https://alialkuwari.github.io/AKPinnacar/**
+1. HU: Delivery **Local** or **Auto**, on car Wi‑Fi → **Show web pairing QR**.
+2. iPhone: scan QR in Safari. Accept the certificate warning, or open `/ca.crt` once and enable **Full Trust** (Settings → General → About → Certificate Trust Settings) for a durable Home Screen PWA.
+3. WhatsApp → Share → **Pinnacar Client** (PWA), or paste a Maps link on the page.
 
-1. On the car: Settings → set **iOS / web sender URL** if needed (defaults to the URL above on fresh installs) → **Show web pairing QR**.
-2. On iPhone: scan the QR (or open the fragment URL) in Safari → Add to Home Screen for share target.
-3. WhatsApp → Share → **Send to Car** (PWA), or paste a link on the page.
-
-Local lab without Pages: `.\tools\lab\Start-SenderLab.ps1` then point the HU at `http://<pc-lan-ip>:8765/` (HTTPS preferred for install/share target).
+Local lab without a head unit: copy `sender/` behind any HTTPS with a trusted cert, or install the HU CA from a real device session.

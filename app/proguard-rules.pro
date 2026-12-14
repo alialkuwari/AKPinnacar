@@ -6,7 +6,7 @@
 -keep class com.google.zxing.** { *; }
 
 # Keep pin crypto wire types if reflected
--keep class com.pinrouter.crypto.** { *; }
+-keep class com.pinnacar.crypto.** { *; }
 
 # EncryptedSharedPreferences / Tink
 -keep class androidx.security.crypto.** { *; }

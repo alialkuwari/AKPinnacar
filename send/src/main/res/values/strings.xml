@@ -1,25 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Send to Car</string>
-    <string name="how_to">1. On the car: Settings → Show pairing QR (note the PIN)\n2. Scan with this phone’s camera → enter the PIN\n3. WhatsApp → Share → Send to Car</string>
-    <string name="your_name">Your name (shown on the car)</string>
-    <string name="name_hint">e.g. Sara</string>
-    <string name="unpair">Unpair this phone</string>
+    <string name="app_name">Pinnacar Client</string>
+    <string name="close">Close</string>
+    <string name="close_arrow">← Close</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="wizard_title">Connect a device to a car</string>
+    <string name="wizard_body">Pinnacar Client works after you pair with Pinnacar Server on a head unit.\n\n1. On the car: Settings → Show pairing QR (Android app)\n2. Scan that QR with this device’s camera\n3. Share a map link → pick the car → Approve on the car the first time\n\nYou can pair more than one car. Until then, Share → Pinnacar Client stays hidden.</string>
+    <string name="wizard_status">Waiting for a pairing QR scan…</string>
+
+    <string name="how_to_paired">Ready: WhatsApp / Maps / Browser → Share → Pinnacar Client → pick a car.</string>
+    <string name="paired_next_steps">Next: share a Google Maps link once. On the car, tap Approve the first time.</string>
+    <string name="paired_status">Paired with %1$d car(s) ✓</string>
+    <string name="paired_status_detail">Share picks a car. Connected = car answered recently.</string>
+    <string name="paired_cars">Paired cars</string>
+    <string name="add_car_hint">Add another car: scan its pairing QR with this app.</string>
+    <string name="car_rename">Rename</string>
+    <string name="car_unpair">Unpair</string>
+    <string name="car_refresh">Check connection</string>
+    <string name="car_status_connected">Connected</string>
+    <string name="car_status_paired">Paired</string>
+    <string name="car_checking">Checking…</string>
+
+    <string name="share_pick_car">Send to which car?</string>
+    <string name="share_probing">Checking which cars are online…</string>
+    <string name="share_sending">Sending to %1$s…</string>
+
+    <string name="device_name">Device name (shown on cars)</string>
+    <string name="name_hint">From Bluetooth / system device name</string>
+    <string name="unpair_confirm_title">Unpair this car?</string>
+    <string name="unpair_confirm_body">This device will stop sending to %1$s. Share will hide this car until you scan its QR again.</string>
+    <string name="unpair_confirm_action">Unpair</string>
+    <string name="unpairing">Unpairing…</string>
     <string name="unpaired">Unpaired</string>
+    <string name="revoked_repair">Rejected: this device was revoked on the car. That car was removed — scan the QR to re-pair.</string>
     <string name="invalid_pairing">Invalid pairing link</string>
-    <string name="paired_ok">Paired with car ✓</string>
-    <string name="paired_status_mode">Paired ✓\nTopic: %1$s\nServer: %2$s\nMode: %3$s\nLocal: %4$s</string>
-    <string name="not_paired">Not paired — scan the car QR with this phone’s camera.</string>
-    <string name="scan_qr_first">Open Send to Car and scan the car QR first</string>
+    <string name="paired_ok">Paired ✓ — Share → Pinnacar Client is available</string>
+    <string name="paired_ok_added">Car added ✓</string>
+    <string name="not_paired">Not paired</string>
+    <string name="scan_qr_first">Pair with a car first — open Pinnacar Client and scan the car QR</string>
     <string name="no_link">No link to send</string>
     <string name="sending">Sending to car…</string>
     <string name="sent_ok">Sent to car ✓</string>
+    <string name="send_unreachable">Car did not respond — offline or unreachable</string>
+    <string name="send_network">Couldn’t reach the relay / network</string>
     <string name="send_queued">Couldn’t reach the car — queued to retry</string>
-    <string name="pairing_pin_title">Enter car PIN</string>
-    <string name="pairing_pin_message">Type the 6-digit PIN shown on the car screen.</string>
-    <string name="pairing_pin_hint">6-digit PIN</string>
-    <string name="pairing_pin_confirm">Pair</string>
-    <string name="pairing_pin_wrong">Wrong PIN</string>
     <string name="language">Language</string>
     <string name="language_system">System default</string>
     <string name="language_english">English</string>

@@ -2,14 +2,14 @@
 
 This directory holds **reference** copies of URI-input / Plus Code tests and snippets
 from [GeoShare](https://github.com/ooxi/geoshare) (and related packages under
-`page.ooooo.geoshare.*`) for behavior comparison while building PinRouter’s
+`page.ooooo.geoshare.*`) for behavior comparison while building Pinnacar’s
 `Parser` / `LinkExpander`.
 
 ## License
 
 Upstream GeoShare is **GPL-3.0**. Treat every file here as GPL-licensed
 reference material. **Do not copy this code into `:app`, `:send`, `:crypto`, or
-`sender/`.** PinRouter product code must remain independently written
+`sender/`.** Pinnacar product code must remain independently written
 (behavior inspiration only — see root `prompt.md`).
 
 ## Build status

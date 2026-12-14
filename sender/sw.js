@@ -1,5 +1,5 @@
-/* Minimal SW so Chrome will install the PWA (required for Android share target). */
-const CACHE = 'pinrouter-sender-v1';
+/* Minimal SW so Chrome can install the PWA (Android share target). */
+const CACHE = 'pinnacar-sender-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -17,14 +17,15 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  const path = url.pathname;
+  const allowed = ASSETS.some((a) => {
+    if (a === './') return path.endsWith('/') || path.endsWith('/index.html');
+    return path.endsWith(a.replace(/^\.\//, ''));
+  });
+  if (!allowed) return;
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
-        return res;
-      });
-    })
+    caches.match(req).then((cached) => cached || fetch(req))
   );
 });

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PinRouter" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Window chrome before Compose; color scheme follows system in PinnacarTheme. -->
+    <style name="Theme.Pinnacar" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
