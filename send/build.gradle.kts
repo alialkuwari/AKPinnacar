@@ -49,6 +49,8 @@ dependencies {
     implementation(project(":crypto"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
+    // Required for registerForActivityResult on ComponentActivity (lintVital).
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.security:security-crypto:1.0.0")
     implementation("com.google.zxing:core:3.5.3")
     // CameraX — preferred over deprecated Camera1 (lifecycle-bound open/close).
