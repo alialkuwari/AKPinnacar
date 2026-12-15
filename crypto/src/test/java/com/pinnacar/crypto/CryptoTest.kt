@@ -51,6 +51,44 @@ class CryptoTest {
     }
 
     @Test
+    fun blockedCommandDetectedAndRoundTrips() {
+        val payload = Crypto.newBlockedPayload(from = "Device", deviceId = "dev-8")
+        assertTrue(Crypto.isBlockedCommand(payload))
+        assertFalse(Crypto.isRevokedCommand(payload))
+        assertEquals(Crypto.BLOCKED_TEXT, payload.text)
+        assertEquals("pinnacar-cmd-blocked", Crypto.NTFY_BLOCKED_TITLE)
+        val enc = Crypto.encrypt(key, payload)
+        val dec = Crypto.decryptAndValidate(
+            key,
+            enc,
+            nowMs = payload.ts,
+            alreadySeen = { false }
+        )
+        assertNotNull(dec)
+        assertTrue(Crypto.isBlockedCommand(dec!!))
+        assertEquals("dev-8", dec.deviceId)
+    }
+
+    @Test
+    fun rejectedCommandDetectedAndRoundTrips() {
+        val payload = Crypto.newRejectedPayload(from = "Device", deviceId = "dev-7")
+        assertTrue(Crypto.isRejectedCommand(payload))
+        assertFalse(Crypto.isBlockedCommand(payload))
+        assertEquals(Crypto.REJECTED_TEXT, payload.text)
+        assertEquals("pinnacar-cmd-rejected", Crypto.NTFY_REJECTED_TITLE)
+        val enc = Crypto.encrypt(key, payload)
+        val dec = Crypto.decryptAndValidate(
+            key,
+            enc,
+            nowMs = payload.ts,
+            alreadySeen = { false }
+        )
+        assertNotNull(dec)
+        assertTrue(Crypto.isRejectedCommand(dec!!))
+        assertEquals("dev-7", dec.deviceId)
+    }
+
+    @Test
     fun ackPingPongCommandsRoundTrip() {
         val ack = Crypto.newAckPayload(pinId = "pin-1", from = "HU", deviceId = "dev-1")
         assertTrue(Crypto.isAckCommand(ack))
@@ -68,6 +106,21 @@ class CryptoTest {
         assertNotNull(dec)
         assertTrue(Crypto.isPongCommand(dec!!))
         assertEquals(ping.id, dec.label)
+    }
+
+    @Test
+    fun pairRequestAndPairOkRoundTrip() {
+        val req = Crypto.newPairRequestPayload(from = "Phone", deviceId = "dev-2")
+        assertTrue(Crypto.isPairRequestCommand(req))
+        assertFalse(Crypto.isPairOkCommand(req))
+        val ok = Crypto.newPairOkPayload(from = "HU", deviceId = "dev-2")
+        assertTrue(Crypto.isPairOkCommand(ok))
+        assertEquals(Crypto.NTFY_PAIR_OK_TITLE, "pinnacar-cmd-pair-ok")
+        val enc = Crypto.encrypt(key, ok)
+        val dec = Crypto.decryptAndValidate(key, enc, nowMs = ok.ts, alreadySeen = { false })
+        assertNotNull(dec)
+        assertTrue(Crypto.isPairOkCommand(dec!!))
+        assertEquals("dev-2", dec.deviceId)
     }
 
     @Test

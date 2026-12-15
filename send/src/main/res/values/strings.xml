@@ -6,20 +6,43 @@
     <string name="cancel">Cancel</string>
 
     <string name="wizard_title">Connect a device to a car</string>
-    <string name="wizard_body">Pinnacar Client works after you pair with Pinnacar Server on a head unit.\n\n1. On the car: Settings → Show pairing QR (Android app)\n2. Scan that QR with this device’s camera\n3. Share a map link → pick the car → Approve on the car the first time\n\nYou can pair more than one car. Until then, Share → Pinnacar Client stays hidden.</string>
+    <string name="wizard_body">Pinnacar Client works after you pair with Pinnacar Server on a head unit.\n\n1. On the car: Settings → Show pairing QR (Android app)\n2. Tap ADD NEW CAR below (or use the system camera)\n3. On the car, tap Approve\n\nShare stays hidden until the car Approves. You can pair more than one car.</string>
     <string name="wizard_status">Waiting for a pairing QR scan…</string>
+    <string name="scan_qr">ADD NEW CAR</string>
+    <string name="add_manual">Add car manually</string>
+    <string name="add_manual_title">Paste pairing link</string>
+    <string name="add_manual_hint">Paste the pinnacar://pair#… link from the car (or from a message).</string>
+    <string name="add_manual_paste">Paste from clipboard</string>
+    <string name="add_manual_clipboard_empty">Clipboard is empty</string>
+    <string name="add_manual_action">Add</string>
+    <string name="scan_hint">Point at the pairing QR on the car</string>
+    <string name="scan_camera_denied">Camera permission is required to scan the QR</string>
+    <string name="scan_camera_error">Could not open the camera</string>
+    <string name="pair_confirm_title">Pair with %1$s?</string>
+    <string name="pair_confirm_action">Pair</string>
+    <string name="pair_waiting_approve">Pairing!</string>
+    <string name="pair_approve_timeout">No answer from the car — open the car app, then tap Retry Approve or ADD NEW CAR</string>
+    <string name="pair_status_waiting">Pairing!</string>
+    <string name="pair_blocked">Blocked on the car — Unblock there before pairing again</string>
+    <string name="pair_rejected">Rejected on the car — tap Retry Approve to ask again</string>
+    <string name="pair_local_failed_title">Local Wi‑Fi did not work</string>
+    <string name="pair_local_failed_body">Could not reach the car on the same LAN. Switch this car to Online (ntfy) and retry? The car must use Online or Auto in Settings.</string>
+    <string name="pair_switch_online">Use Online</string>
 
     <string name="how_to_paired">Ready: WhatsApp / Maps / Browser → Share → Pinnacar Client → pick a car.</string>
-    <string name="paired_next_steps">Next: share a Google Maps link once. On the car, tap Approve the first time.</string>
+    <string name="paired_next_steps">Ready to share map links to the car.</string>
     <string name="paired_status">Paired with %1$d car(s) ✓</string>
-    <string name="paired_status_detail">Share picks a car. Connected = car answered recently.</string>
-    <string name="paired_cars">Paired cars</string>
-    <string name="add_car_hint">Add another car: scan its pairing QR with this app.</string>
+    <string name="paired_status_detail">Share picks an approved car. Connected = car answered recently.</string>
+    <string name="paired_devices">Paired devices</string>
+    <string name="awaiting_approval">Awaiting approval</string>
+    <string name="add_car_hint">Add another car: tap ADD NEW CAR and scan its QR.</string>
     <string name="car_rename">Rename</string>
     <string name="car_unpair">Unpair</string>
     <string name="car_refresh">Check connection</string>
+    <string name="car_retry_approve">Retry Approve request</string>
     <string name="car_status_connected">Connected</string>
     <string name="car_status_paired">Paired</string>
+    <string name="car_status_waiting">Waiting for Approve on car</string>
     <string name="car_checking">Checking…</string>
 
     <string name="share_pick_car">Send to which car?</string>
@@ -35,8 +58,8 @@
     <string name="unpaired">Unpaired</string>
     <string name="revoked_repair">Rejected: this device was revoked on the car. That car was removed — scan the QR to re-pair.</string>
     <string name="invalid_pairing">Invalid pairing link</string>
-    <string name="paired_ok">Paired ✓ — Share → Pinnacar Client is available</string>
-    <string name="paired_ok_added">Car added ✓</string>
+    <string name="paired_ok">Approved ✓ — Share → Pinnacar Client is available</string>
+    <string name="paired_ok_added">Approved ✓</string>
     <string name="not_paired">Not paired</string>
     <string name="scan_qr_first">Pair with a car first — open Pinnacar Client and scan the car QR</string>
     <string name="no_link">No link to send</string>

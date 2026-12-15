@@ -2,6 +2,7 @@ package com.pinnacar.send
 
 /**
  * One paired car (HU channel). Keys live in EncryptedSharedPreferences as aes_key_<id>.
+ * [approved] is false until the car taps Approve for this deviceId.
  */
 data class CarPairing(
     val id: String,
@@ -12,9 +13,11 @@ data class CarPairing(
     val localUrl: String,
     val certPin: String,
     val deviceId: String,
-    val lastSeenMs: Long = 0L
+    val lastSeenMs: Long = 0L,
+    val approved: Boolean = false
 ) {
     fun shortStatus(nowMs: Long = System.currentTimeMillis()): CarLinkStatus {
+        if (!approved) return CarLinkStatus.WAITING_APPROVAL
         val fresh = lastSeenMs > 0L && nowMs - lastSeenMs <= CONNECTED_WINDOW_MS
         return if (fresh) CarLinkStatus.CONNECTED else CarLinkStatus.PAIRED
     }
@@ -26,7 +29,8 @@ data class CarPairing(
 
 enum class CarLinkStatus {
     CONNECTED,
-    PAIRED
+    PAIRED,
+    WAITING_APPROVAL
 }
 
 data class PairingData(

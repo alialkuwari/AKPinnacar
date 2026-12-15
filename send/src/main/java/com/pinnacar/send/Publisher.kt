@@ -13,6 +13,8 @@ import javax.net.ssl.HttpsURLConnection
 sealed class PublishResult {
     data object Ok : PublishResult()
     data object Revoked : PublishResult()
+    data object Blocked : PublishResult()
+    data object Rejected : PublishResult()
     data object Unreachable : PublishResult()
     data class NetworkError(val error: Throwable) : PublishResult()
 }
@@ -73,32 +75,36 @@ object Publisher {
                 else probeLocal(prefs, pairing, body)
             }
             DeliveryMode.ONLINE -> {
+                val notBeforeMs = System.currentTimeMillis() - CONTROL_SKEW_MS
                 val posted = postNtfy(pairing.server, pairing.topic, body, Crypto.NTFY_PING_TITLE)
                 if (posted !is PublishResult.Ok) false
                 else {
                     pollForOutcome(
-                        prefs, pairing, key,
+                        pairing, key,
                         wantAckPinId = null,
                         wantPongPingId = payload.id,
-                        initialDelayMs = 400L,
-                        attempts = 5,
-                        delayMs = 500L
+                        notBeforeMs = notBeforeMs,
+                        initialDelayMs = 250L,
+                        attempts = 6,
+                        delayMs = 400L
                     ) == PublishResult.Ok
                 }
             }
             DeliveryMode.AUTO -> {
                 if (pairing.localUrl.isNotBlank() && probeLocal(prefs, pairing, body)) true
                 else {
+                    val notBeforeMs = System.currentTimeMillis() - CONTROL_SKEW_MS
                     val posted = postNtfy(pairing.server, pairing.topic, body, Crypto.NTFY_PING_TITLE)
                     if (posted !is PublishResult.Ok) false
                     else {
                         pollForOutcome(
-                            prefs, pairing, key,
+                            pairing, key,
                             wantAckPinId = null,
                             wantPongPingId = payload.id,
-                            initialDelayMs = 400L,
-                            attempts = 5,
-                            delayMs = 500L
+                            notBeforeMs = notBeforeMs,
+                            initialDelayMs = 250L,
+                            attempts = 6,
+                            delayMs = 400L
                         ) == PublishResult.Ok
                     }
                 }
@@ -110,9 +116,134 @@ object Publisher {
 
     private fun probeLocal(prefs: Prefs, pairing: CarPairing, bodyB64: String): Boolean {
         return when (val r = postLocalRaw(prefs, pairing, bodyB64)) {
-            is LocalHttpResult.Pong, is LocalHttpResult.Acked -> true
+            is LocalHttpResult.Pong, is LocalHttpResult.Acked, is LocalHttpResult.PairOk -> true
             else -> false
         }
+    }
+
+    /**
+     * After QR scan: ask the car to Approve this device. Blocks until pair-ok, revoke, or timeout.
+     */
+    fun requestPairApproval(prefs: Prefs, pairing: CarPairing): PublishResult {
+        val key = prefs.keyBytes(pairing)
+            ?: return PublishResult.NetworkError(IllegalStateException("Bad key"))
+        // Ignore older blocked/rejected/pair-ok still sitting in ntfy since= history.
+        val notBeforeMs = System.currentTimeMillis() - CONTROL_SKEW_MS
+        return when (pairing.mode) {
+            DeliveryMode.LOCAL -> waitLocalPairOk(
+                prefs, pairing, key, notBeforeMs, alsoPollNtfy = false
+            )
+            DeliveryMode.ONLINE -> {
+                val payload = Crypto.newPairRequestPayload(prefs.fromName, pairing.deviceId)
+                val body = Crypto.encrypt(key, payload)
+                val posted = postNtfy(
+                    pairing.server, pairing.topic, body, title = null
+                )
+                if (posted !is PublishResult.Ok) return posted
+                pollForOutcome(
+                    pairing, key,
+                    wantAckPinId = null,
+                    wantPongPingId = null,
+                    wantPairOk = true,
+                    notBeforeMs = notBeforeMs,
+                    initialDelayMs = 250L,
+                    attempts = 50,
+                    delayMs = 500L
+                )
+            }
+            DeliveryMode.AUTO -> {
+                if (pairing.localUrl.isNotBlank()) {
+                    when (
+                        val local = waitLocalPairOk(
+                            prefs, pairing, key, notBeforeMs,
+                            attempts = 24,
+                            alsoPollNtfy = true
+                        )
+                    ) {
+                        is PublishResult.Ok,
+                        is PublishResult.Revoked,
+                        is PublishResult.Blocked,
+                        is PublishResult.Rejected -> return local
+                        else -> Unit
+                    }
+                }
+                val payload = Crypto.newPairRequestPayload(prefs.fromName, pairing.deviceId)
+                val body = Crypto.encrypt(key, payload)
+                val posted = postNtfy(
+                    pairing.server, pairing.topic, body, title = null
+                )
+                if (posted !is PublishResult.Ok) return posted
+                pollForOutcome(
+                    pairing, key,
+                    wantAckPinId = null,
+                    wantPongPingId = null,
+                    wantPairOk = true,
+                    notBeforeMs = notBeforeMs,
+                    initialDelayMs = 250L,
+                    attempts = 50,
+                    delayMs = 500L
+                )
+            }
+        }
+    }
+
+    /** Fresh ciphertext each try — reusing one body hits HU alreadySeen and never gets pair-ok. */
+    private fun waitLocalPairOk(
+        prefs: Prefs,
+        pairing: CarPairing,
+        key: ByteArray,
+        notBeforeMs: Long,
+        attempts: Int = 40,
+        alsoPollNtfy: Boolean
+    ): PublishResult {
+        var consecutiveFails = 0
+        repeat(attempts) { i ->
+            if (i > 0) {
+                try {
+                    Thread.sleep(600L)
+                } catch (_: InterruptedException) {
+                    return PublishResult.Unreachable
+                }
+            }
+            val payload = Crypto.newPairRequestPayload(prefs.fromName, pairing.deviceId)
+            val body = Crypto.encrypt(key, payload)
+            when (val r = postLocalRaw(prefs, pairing, body)) {
+                is LocalHttpResult.PairOk -> return PublishResult.Ok
+                is LocalHttpResult.Revoked -> return PublishResult.Revoked
+                is LocalHttpResult.Blocked -> return PublishResult.Blocked
+                is LocalHttpResult.Rejected -> return PublishResult.Rejected
+                is LocalHttpResult.Pending -> {
+                    consecutiveFails = 0
+                    // Approve/Block/Reject may arrive over ntfy while LAN only returns pending.
+                    if (alsoPollNtfy && i % 2 == 1) {
+                        when (
+                            val hit = pollOnce(
+                                pairing.server, pairing.topic, key, pairing.deviceId,
+                                wantAckPinId = null,
+                                wantPongPingId = null,
+                                wantPairOk = true,
+                                notBeforeMs = notBeforeMs
+                            )
+                        ) {
+                            PollHit.PairOk -> return PublishResult.Ok
+                            PollHit.Revoked -> return PublishResult.Revoked
+                            PollHit.Blocked -> return PublishResult.Blocked
+                            PollHit.Rejected -> return PublishResult.Rejected
+                            else -> Unit
+                        }
+                    }
+                }
+                is LocalHttpResult.Failed -> {
+                    consecutiveFails++
+                    // LAN unreachable (emu isolation, wrong Wi‑Fi): bail so Auto can use Online
+                    // and Local-only can offer a mode switch without waiting a full minute.
+                    if (consecutiveFails >= 3) return r.error
+                    if (i == attempts - 1) return r.error
+                }
+                else -> Unit
+            }
+        }
+        return PublishResult.Unreachable
     }
 
     fun publishBody(
@@ -123,15 +254,20 @@ object Publisher {
     ): PublishResult {
         val key = prefs.keyBytes(pairing)
             ?: return PublishResult.NetworkError(IllegalStateException("Bad key"))
+        val notBeforeMs = System.currentTimeMillis() - CONTROL_SKEW_MS
         return when (pairing.mode) {
             DeliveryMode.ONLINE -> {
                 val posted = postNtfy(pairing.server, pairing.topic, bodyB64, title = null)
                 if (posted !is PublishResult.Ok) return posted
                 if (expectAckForPinId == null) return PublishResult.Ok
                 val outcome = pollForOutcome(
-                    prefs, pairing, key,
+                    pairing, key,
                     wantAckPinId = expectAckForPinId,
-                    wantPongPingId = null
+                    wantPongPingId = null,
+                    notBeforeMs = notBeforeMs,
+                    initialDelayMs = 300L,
+                    attempts = 12,
+                    delayMs = 450L
                 )
                 if (outcome is PublishResult.Ok) prefs.touchLastSeen(pairing.id)
                 outcome
@@ -141,7 +277,7 @@ object Publisher {
                     return PublishResult.NetworkError(IllegalStateException("no_local"))
                 }
                 when (val r = postLocalRaw(prefs, pairing, bodyB64)) {
-                    is LocalHttpResult.Acked -> {
+                    is LocalHttpResult.Acked, is LocalHttpResult.PairOk -> {
                         prefs.touchLastSeen(pairing.id)
                         PublishResult.Ok
                     }
@@ -149,28 +285,37 @@ object Publisher {
                         prefs.touchLastSeen(pairing.id)
                         PublishResult.Ok
                     }
+                    is LocalHttpResult.Pending -> PublishResult.Unreachable
                     is LocalHttpResult.Revoked -> PublishResult.Revoked
+                    is LocalHttpResult.Blocked -> PublishResult.Blocked
+                    is LocalHttpResult.Rejected -> PublishResult.Rejected
                     is LocalHttpResult.Failed -> r.error
                 }
             }
             DeliveryMode.AUTO -> {
                 if (pairing.localUrl.isNotBlank()) {
                     when (val r = postLocalRaw(prefs, pairing, bodyB64)) {
-                        is LocalHttpResult.Acked, is LocalHttpResult.Pong -> {
+                        is LocalHttpResult.Acked, is LocalHttpResult.Pong, is LocalHttpResult.PairOk -> {
                             prefs.touchLastSeen(pairing.id)
                             return PublishResult.Ok
                         }
                         is LocalHttpResult.Revoked -> return PublishResult.Revoked
-                        is LocalHttpResult.Failed -> Unit
+                        is LocalHttpResult.Blocked -> return PublishResult.Blocked
+                        is LocalHttpResult.Rejected -> return PublishResult.Rejected
+                        is LocalHttpResult.Pending, is LocalHttpResult.Failed -> Unit
                     }
                 }
                 val posted = postNtfy(pairing.server, pairing.topic, bodyB64, title = null)
                 if (posted !is PublishResult.Ok) return posted
                 if (expectAckForPinId == null) return PublishResult.Ok
                 val outcome = pollForOutcome(
-                    prefs, pairing, key,
+                    pairing, key,
                     wantAckPinId = expectAckForPinId,
-                    wantPongPingId = null
+                    wantPongPingId = null,
+                    notBeforeMs = notBeforeMs,
+                    initialDelayMs = 300L,
+                    attempts = 12,
+                    delayMs = 450L
                 )
                 if (outcome is PublishResult.Ok) prefs.touchLastSeen(pairing.id)
                 outcome
@@ -183,7 +328,8 @@ object Publisher {
         val remaining = mutableListOf<QueuedPin>()
         val items = prefs.loadQueue()
         for ((index, item) in items.withIndex()) {
-            val car = prefs.pairing(item.pairingId) ?: prefs.listPairings().firstOrNull()
+            val car = prefs.pairing(item.pairingId)?.takeIf { it.approved }
+                ?: prefs.listApprovedPairings().firstOrNull()
             if (car == null) continue
             when (val result = encryptAndPublish(prefs, car, item.text, item.label)) {
                 is PublishResult.Ok -> Unit
@@ -191,6 +337,16 @@ object Publisher {
                     prefs.removePairing(car.id)
                     prefs.saveQueue(emptyList())
                     return PublishResult.Revoked
+                }
+                is PublishResult.Blocked -> {
+                    prefs.removePairing(car.id)
+                    prefs.saveQueue(emptyList())
+                    return PublishResult.Blocked
+                }
+                is PublishResult.Rejected -> {
+                    prefs.removePairing(car.id)
+                    prefs.saveQueue(emptyList())
+                    return PublishResult.Rejected
                 }
                 is PublishResult.Unreachable -> remaining.add(item)
                 is PublishResult.NetworkError -> {
@@ -210,7 +366,11 @@ object Publisher {
     private sealed class LocalHttpResult {
         data object Acked : LocalHttpResult()
         data object Pong : LocalHttpResult()
+        data object Pending : LocalHttpResult()
+        data object PairOk : LocalHttpResult()
         data object Revoked : LocalHttpResult()
+        data object Blocked : LocalHttpResult()
+        data object Rejected : LocalHttpResult()
         data class Failed(val error: PublishResult) : LocalHttpResult()
     }
 
@@ -220,8 +380,12 @@ object Publisher {
         bodyB64: String
     ): PublishResult {
         return when (val r = postLocalRaw(prefs, pairing, bodyB64)) {
-            is LocalHttpResult.Acked, is LocalHttpResult.Pong -> PublishResult.Ok
+            is LocalHttpResult.Acked, is LocalHttpResult.Pong, is LocalHttpResult.PairOk ->
+                PublishResult.Ok
+            is LocalHttpResult.Pending -> PublishResult.Unreachable
             is LocalHttpResult.Revoked -> PublishResult.Revoked
+            is LocalHttpResult.Blocked -> PublishResult.Blocked
+            is LocalHttpResult.Rejected -> PublishResult.Rejected
             is LocalHttpResult.Failed -> r.error
         }
     }
@@ -267,8 +431,16 @@ object Publisher {
             when {
                 code == 403 && respBody.equals("revoked", ignoreCase = true) ->
                     LocalHttpResult.Revoked
+                code == 403 && respBody.equals("blocked", ignoreCase = true) ->
+                    LocalHttpResult.Blocked
+                code == 403 && respBody.equals("rejected", ignoreCase = true) ->
+                    LocalHttpResult.Rejected
                 code in 200..299 && respBody.equals("pong", ignoreCase = true) ->
                     LocalHttpResult.Pong
+                code in 200..299 && respBody.equals("pending", ignoreCase = true) ->
+                    LocalHttpResult.Pending
+                code in 200..299 && respBody.equals("pair-ok", ignoreCase = true) ->
+                    LocalHttpResult.PairOk
                 code in 200..299 && (
                     respBody.equals("acked", ignoreCase = true) || respBody.isEmpty()
                     ) -> LocalHttpResult.Acked
@@ -351,11 +523,12 @@ object Publisher {
     }
 
     private fun pollForOutcome(
-        prefs: Prefs,
         pairing: CarPairing,
         key: ByteArray,
         wantAckPinId: String?,
         wantPongPingId: String?,
+        wantPairOk: Boolean = false,
+        notBeforeMs: Long,
         initialDelayMs: Long = 1_000L,
         attempts: Int = 10,
         delayMs: Long = 800L
@@ -377,34 +550,42 @@ object Publisher {
             when (
                 val hit = pollOnce(
                     pairing.server, pairing.topic, key, pairing.deviceId,
-                    wantAckPinId, wantPongPingId
+                    wantAckPinId, wantPongPingId, wantPairOk, notBeforeMs
                 )
             ) {
-                PollHit.Ack, PollHit.Pong -> return PublishResult.Ok
+                PollHit.Ack, PollHit.Pong, PollHit.PairOk -> return PublishResult.Ok
                 PollHit.Revoked -> return PublishResult.Revoked
+                PollHit.Blocked -> return PublishResult.Blocked
+                PollHit.Rejected -> return PublishResult.Rejected
                 PollHit.None -> Unit
             }
         }
         return PublishResult.Unreachable
     }
 
-    private enum class PollHit { Ack, Pong, Revoked, None }
+    private enum class PollHit { Ack, Pong, PairOk, Revoked, Blocked, Rejected, None }
 
+    /**
+     * Read recent ntfy messages and pick the newest matching control/ack for this device.
+     * [notBeforeMs] drops stale blocked/rejected/pair-ok left in since= history after Unblock.
+     */
     private fun pollOnce(
         server: String,
         topic: String,
         key: ByteArray,
         myDeviceId: String,
         wantAckPinId: String?,
-        wantPongPingId: String?
+        wantPongPingId: String?,
+        wantPairOk: Boolean = false,
+        notBeforeMs: Long = 0L
     ): PollHit {
         return try {
-            // since= limits history — full-topic poll=1 can time out before the newest ack/pong.
-            val url = URL("${server.trimEnd('/')}/$topic/json?poll=1&since=2m")
+            // since=1m is enough with notBeforeMs; shorter than 2m cuts stale volume.
+            val url = URL("${server.trimEnd('/')}/$topic/json?poll=1&since=1m")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 4_000
-                readTimeout = 8_000
+                connectTimeout = 3_000
+                readTimeout = 5_000
                 setRequestProperty("Accept", "application/x-ndjson, application/json")
                 setRequestProperty("User-Agent", "PinnacarClient/1.2 (Android)")
             }
@@ -413,7 +594,15 @@ object Publisher {
                 conn.disconnect()
                 return PollHit.None
             }
-            var hit = PollHit.None
+            var bestHit = PollHit.None
+            var bestTs = Long.MIN_VALUE
+            fun consider(hit: PollHit, ts: Long) {
+                if (ts < notBeforeMs) return
+                if (ts >= bestTs) {
+                    bestTs = ts
+                    bestHit = hit
+                }
+            }
             BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
@@ -430,8 +619,11 @@ object Publisher {
                     val titleLower = title.lowercase()
                     val interesting = title.isBlank() ||
                         titleLower == Crypto.NTFY_REVOKED_TITLE.lowercase() ||
+                        titleLower == Crypto.NTFY_BLOCKED_TITLE.lowercase() ||
+                        titleLower == Crypto.NTFY_REJECTED_TITLE.lowercase() ||
                         titleLower == Crypto.NTFY_ACK_TITLE.lowercase() ||
-                        titleLower == Crypto.NTFY_PONG_TITLE.lowercase()
+                        titleLower == Crypto.NTFY_PONG_TITLE.lowercase() ||
+                        titleLower == Crypto.NTFY_PAIR_OK_TITLE.lowercase()
                     if (!interesting) continue
                     val payload = Crypto.decryptAndValidate(
                         key = key,
@@ -441,29 +633,54 @@ object Publisher {
                     if (Crypto.isRevokedCommand(payload) &&
                         payload.deviceId.ifBlank { "" } == myDeviceId
                     ) {
-                        hit = PollHit.Revoked
-                        break
+                        consider(PollHit.Revoked, payload.ts)
+                        continue
+                    }
+                    if (Crypto.isBlockedCommand(payload) &&
+                        payload.deviceId.ifBlank { "" } == myDeviceId
+                    ) {
+                        consider(PollHit.Blocked, payload.ts)
+                        continue
+                    }
+                    if (Crypto.isRejectedCommand(payload) &&
+                        payload.deviceId.ifBlank { "" } == myDeviceId
+                    ) {
+                        consider(PollHit.Rejected, payload.ts)
+                        continue
+                    }
+                    if (wantPairOk &&
+                        Crypto.isPairOkCommand(payload) &&
+                        payload.deviceId.ifBlank { "" } == myDeviceId
+                    ) {
+                        consider(PollHit.PairOk, payload.ts)
+                        continue
                     }
                     if (wantAckPinId != null &&
                         Crypto.isAckCommand(payload) &&
                         payload.label == wantAckPinId
                     ) {
-                        hit = PollHit.Ack
-                        break
+                        consider(PollHit.Ack, payload.ts)
+                        continue
                     }
                     if (wantPongPingId != null &&
                         Crypto.isPongCommand(payload) &&
                         payload.label == wantPongPingId
                     ) {
-                        hit = PollHit.Pong
-                        break
+                        consider(PollHit.Pong, payload.ts)
+                        continue
                     }
                 }
             }
             conn.disconnect()
-            hit
+            bestHit
         } catch (_: Exception) {
             PollHit.None
         }
     }
+
+    /**
+     * Ignore control messages older than this wait. Small skew covers HU/client clock drift
+     * without keeping a just-issued Block/Reject alive across an immediate Retry.
+     */
+    private const val CONTROL_SKEW_MS = 1_500L
 }

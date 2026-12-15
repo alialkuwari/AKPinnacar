@@ -38,6 +38,18 @@ object Crypto {
      */
     const val NTFY_REVOKED_TITLE = "pinnacar-cmd-revoked"
 
+    /**
+     * HU → client: this deviceId was blocked on the car; clear pairing (can re-ask after Unblock).
+     */
+    const val BLOCKED_TEXT = "pinnacar:cmd:blocked"
+    const val NTFY_BLOCKED_TITLE = "pinnacar-cmd-blocked"
+
+    /**
+     * HU → client: Approve was declined this time; clear pending wait and scan/retry again.
+     */
+    const val REJECTED_TEXT = "pinnacar:cmd:rejected"
+    const val NTFY_REJECTED_TITLE = "pinnacar-cmd-rejected"
+
     /** HU → client: pin accepted; payload.label = original pin id. */
     const val ACK_TEXT = "pinnacar:cmd:ack"
     const val NTFY_ACK_TITLE = "pinnacar-cmd-ack"
@@ -50,11 +62,27 @@ object Crypto {
     const val PONG_TEXT = "pinnacar:cmd:pong"
     const val NTFY_PONG_TITLE = "pinnacar-cmd-pong"
 
+    /**
+     * Client → HU after scanning the QR: ask the car to Approve this deviceId
+     * before Share is enabled on the phone.
+     */
+    const val PAIR_REQUEST_TEXT = "pinnacar:cmd:pair"
+
+    /** HU → client after Approve (or when already ALLOWED). */
+    const val PAIR_OK_TEXT = "pinnacar:cmd:pair-ok"
+    const val NTFY_PAIR_OK_TITLE = "pinnacar-cmd-pair-ok"
+
     fun isUnpairCommand(payload: PinPayload): Boolean =
         payload.text.trim() == UNPAIR_TEXT
 
     fun isRevokedCommand(payload: PinPayload): Boolean =
         payload.text.trim() == REVOKED_TEXT
+
+    fun isBlockedCommand(payload: PinPayload): Boolean =
+        payload.text.trim() == BLOCKED_TEXT
+
+    fun isRejectedCommand(payload: PinPayload): Boolean =
+        payload.text.trim() == REJECTED_TEXT
 
     fun isAckCommand(payload: PinPayload): Boolean =
         payload.text.trim() == ACK_TEXT
@@ -64,6 +92,12 @@ object Crypto {
 
     fun isPongCommand(payload: PinPayload): Boolean =
         payload.text.trim() == PONG_TEXT
+
+    fun isPairRequestCommand(payload: PinPayload): Boolean =
+        payload.text.trim() == PAIR_REQUEST_TEXT
+
+    fun isPairOkCommand(payload: PinPayload): Boolean =
+        payload.text.trim() == PAIR_OK_TEXT
 
     fun encrypt(key: ByteArray, payload: PinPayload): String {
         require(key.size == 32) { "AES-256 key required" }
@@ -162,6 +196,12 @@ object Crypto {
     fun newRevokedPayload(from: String, deviceId: String): PinPayload =
         newPayload(REVOKED_TEXT, "revoked", from, deviceId)
 
+    fun newBlockedPayload(from: String, deviceId: String): PinPayload =
+        newPayload(BLOCKED_TEXT, "blocked", from, deviceId)
+
+    fun newRejectedPayload(from: String, deviceId: String): PinPayload =
+        newPayload(REJECTED_TEXT, "rejected", from, deviceId)
+
     fun newAckPayload(pinId: String, from: String, deviceId: String): PinPayload =
         newPayload(ACK_TEXT, pinId, from, deviceId)
 
@@ -170,6 +210,12 @@ object Crypto {
 
     fun newPongPayload(pingId: String, from: String, deviceId: String): PinPayload =
         newPayload(PONG_TEXT, pingId, from, deviceId)
+
+    fun newPairRequestPayload(from: String, deviceId: String): PinPayload =
+        newPayload(PAIR_REQUEST_TEXT, "pair", from, deviceId)
+
+    fun newPairOkPayload(from: String, deviceId: String): PinPayload =
+        newPayload(PAIR_OK_TEXT, "pair-ok", from, deviceId)
 
     /** Pairing PIN hash: hex(SHA-256(pin ‖ "|" ‖ topic)). */
     fun pairingPinHash(pin: String, topic: String): String {

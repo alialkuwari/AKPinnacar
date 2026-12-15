@@ -108,8 +108,9 @@ object Parser {
             { parseDms(text) },
             { parseRawPair(text) }
         ).forEach { attempt ->
-            val ll = attempt()
-            if (ll != null) return finalize(ll, preferredLabel, text)
+            val ll = attempt() ?: return@forEach
+            val pin = finalize(ll, preferredLabel, text) ?: return@forEach
+            return pin
         }
 
         val place = preferredLabel?.takeIf { it.isNotBlank() }
@@ -127,15 +128,16 @@ object Parser {
             val pin = parse(og, preferredLabel)
             if (pin.hasCoordinates) return pin
         }
-        // Common JSON / HTML embeds
+        // Common JSON / HTML embeds (may false-match non-geo numbers — validate ranges)
         val latLonJson = Regex(
             """(?i)"(?:latitude|lat)"\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*"(?:longitude|lng|lon)"\s*:\s*(-?\d+(?:\.\d+)?)"""
-        ).find(html)
-        if (latLonJson != null) {
-            val lat = latLonJson.groupValues[1].toDoubleOrNull()
-            val lon = latLonJson.groupValues[2].toDoubleOrNull()
+        ).findAll(html)
+        for (latLonJsonMatch in latLonJson) {
+            val lat = latLonJsonMatch.groupValues[1].toDoubleOrNull()
+            val lon = latLonJsonMatch.groupValues[2].toDoubleOrNull()
             if (lat != null && lon != null) {
-                return finalize(LatLon(lat, lon, null), preferredLabel, html)
+                val pin = finalize(LatLon(lat, lon, null), preferredLabel, html)
+                if (pin != null) return pin
             }
         }
         val pin = parse(html, preferredLabel)
@@ -144,8 +146,9 @@ object Parser {
 
     private data class LatLon(val lat: Double, val lon: Double, val labelHint: String?)
 
-    private fun finalize(ll: LatLon, preferredLabel: String?, source: String): ParsedPin {
-        requireValid(ll.lat, ll.lon)
+    /** Null when lat/lon are out of range (HTML false positives must not crash). */
+    private fun finalize(ll: LatLon, preferredLabel: String?, source: String): ParsedPin? {
+        if (!isValid(ll.lat, ll.lon)) return null
         val label = preferredLabel?.takeIf { it.isNotBlank() }
             ?: ll.labelHint?.takeIf { it.isNotBlank() }
             ?: extractPlaceName(source)
@@ -485,9 +488,11 @@ object Parser {
     private fun looksLikeUrl(s: String): Boolean =
         s.startsWith("http://", true) || s.startsWith("https://", true)
 
+    fun isValid(lat: Double, lon: Double): Boolean =
+        lat in -90.0..90.0 && lon in -180.0..180.0
+
     fun requireValid(lat: Double, lon: Double) {
-        require(lat in -90.0..90.0) { "invalid lat" }
-        require(lon in -180.0..180.0) { "invalid lon" }
+        require(isValid(lat, lon)) { if (lat !in -90.0..90.0) "invalid lat" else "invalid lon" }
     }
 
     fun formatCoord(value: Double): Double =

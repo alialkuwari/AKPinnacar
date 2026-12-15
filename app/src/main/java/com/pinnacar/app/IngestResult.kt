@@ -6,8 +6,16 @@ enum class IngestResult {
     OK,
     /** Device denylisted. LAN: 403 revoked */
     REVOKED,
+    /** Device blocked on HU. LAN: 403 blocked */
+    BLOCKED,
+    /** Approve declined this time. LAN: 403 rejected */
+    REJECTED,
     /** Ping handled; LAN body: pong */
     PONG,
-    /** Dropped / ignored (blocked, bad crypto, control echo). LAN: 204 empty */
+    /** Pair request waiting for HU Approve. LAN body: pending */
+    PENDING,
+    /** Pair approved (or already ALLOWED). LAN body: pair-ok */
+    PAIR_OK,
+    /** Dropped / ignored (bad crypto, control echo). LAN: 204 empty */
     DROPPED
 }

@@ -2,6 +2,7 @@ package com.pinnacar.send
 
 import android.content.Context
 import android.net.Uri
+import android.provider.Settings
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,8 +18,12 @@ class Prefs(context: Context) {
         migrateLegacySinglePairing()
     }
 
+    /** True when at least one car has been Approved on the HU. */
     val isPaired: Boolean
-        get() = listPairings().isNotEmpty()
+        get() = listPairings().any { it.approved }
+
+    fun listApprovedPairings(): List<CarPairing> =
+        listPairings().filter { it.approved }
 
     /** Display name shown on cars; defaults to Bluetooth / system device name. */
     var fromName: String
@@ -48,17 +53,20 @@ class Prefs(context: Context) {
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val id = o.getString("id")
+                    // Legacy pairings (no approved field) stay usable.
+                    val approved = if (o.has("approved")) o.optBoolean("approved", false) else true
                     add(
                         CarPairing(
                             id = id,
                             label = o.optString("label", defaultLabel(o.getString("topic"))),
                             topic = o.getString("topic"),
                             server = o.optString("server", DEFAULT_SERVER),
-                            mode = DeliveryMode.fromWire(o.optString("mode", DeliveryMode.ONLINE.wire)),
+                            mode = DeliveryMode.fromWire(o.optString("mode", DeliveryMode.AUTO.wire)),
                             localUrl = o.optString("localUrl", ""),
                             certPin = o.optString("certPin", ""),
                             deviceId = o.optString("deviceId", ""),
-                            lastSeenMs = o.optLong("lastSeenMs", 0L)
+                            lastSeenMs = o.optLong("lastSeenMs", 0L),
+                            approved = approved
                         )
                     )
                 }
@@ -81,24 +89,44 @@ class Prefs(context: Context) {
     }
 
     /**
-     * Upsert by topic: re-scan updates that car; new topic adds a car with a fresh deviceId.
+     * Stable phone identity for HU allow/block — survives clear-data / reinstall
+     * (ANDROID_ID). Random UUIDs would let a blocked phone reappear as a new device.
+     */
+    fun phoneDeviceId(): String {
+        val androidId = try {
+            Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID)
+        } catch (_: Exception) {
+            null
+        }
+        val fromOs = normalizeAndroidId(androidId)
+        if (fromOs != null) return fromOs
+        var stored = prefs.getString(KEY_STABLE_DEVICE, null)?.trim().orEmpty()
+        if (stored.isBlank()) {
+            stored = "u_" + UUID.randomUUID().toString()
+            prefs.edit().putString(KEY_STABLE_DEVICE, stored).apply()
+        }
+        return stored
+    }
+
+    /**
+     * Upsert by topic: re-scan updates that car; new topic adds a car.
+     * Always uses [phoneDeviceId] so Block on the HU sticks across reinstall.
      */
     fun upsertPairing(data: PairingData): CarPairing {
         val cars = listPairings().toMutableList()
         val existing = cars.indexOfFirst { it.topic == data.topic }
         val id: String
-        val deviceId: String
+        val deviceId = phoneDeviceId()
         val label: String
         val lastSeen: Long
+        // Re-scan always re-requests HU Approve (accidental QR).
         if (existing >= 0) {
             val prev = cars[existing]
             id = prev.id
-            deviceId = prev.deviceId.ifBlank { UUID.randomUUID().toString() }
             label = prev.label
             lastSeen = prev.lastSeenMs
         } else {
             id = UUID.randomUUID().toString()
-            deviceId = UUID.randomUUID().toString()
             label = defaultLabel(data.topic)
             lastSeen = 0L
         }
@@ -111,7 +139,8 @@ class Prefs(context: Context) {
             localUrl = data.localUrl.trim().trimEnd('/'),
             certPin = data.certPin.trim().lowercase(),
             deviceId = deviceId,
-            lastSeenMs = lastSeen
+            lastSeenMs = lastSeen,
+            approved = false
         )
         if (existing >= 0) cars[existing] = car else cars.add(car)
         savePairingsMeta(cars)
@@ -132,6 +161,23 @@ class Prefs(context: Context) {
         val idx = cars.indexOfFirst { it.id == id }
         if (idx < 0) return
         cars[idx] = cars[idx].copy(lastSeenMs = whenMs)
+        savePairingsMeta(cars)
+    }
+
+    fun markApproved(id: String) {
+        val cars = listPairings().toMutableList()
+        val idx = cars.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        cars[idx] = cars[idx].copy(approved = true, lastSeenMs = System.currentTimeMillis())
+        savePairingsMeta(cars)
+    }
+
+    /** Switch link mode for one car (e.g. Local failed → Online). */
+    fun setPairingMode(id: String, mode: DeliveryMode) {
+        val cars = listPairings().toMutableList()
+        val idx = cars.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        cars[idx] = cars[idx].copy(mode = mode)
         savePairingsMeta(cars)
     }
 
@@ -219,6 +265,7 @@ class Prefs(context: Context) {
                     .put("certPin", c.certPin)
                     .put("deviceId", c.deviceId)
                     .put("lastSeenMs", c.lastSeenMs)
+                    .put("approved", c.approved)
             )
         }
         prefs.edit().putString(KEY_PAIRINGS, arr.toString()).commit()
@@ -240,11 +287,12 @@ class Prefs(context: Context) {
             label = defaultLabel(topic),
             topic = topic,
             server = (prefs.getString(KEY_SERVER, DEFAULT_SERVER) ?: DEFAULT_SERVER).trimEnd('/'),
-            mode = DeliveryMode.fromWire(prefs.getString(KEY_MODE, DeliveryMode.ONLINE.wire)),
+            mode = DeliveryMode.fromWire(prefs.getString(KEY_MODE, DeliveryMode.AUTO.wire)),
             localUrl = prefs.getString(KEY_LOCAL_URL, "") ?: "",
             certPin = prefs.getString(KEY_CERT_PIN, "") ?: "",
             deviceId = deviceId,
-            lastSeenMs = 0L
+            lastSeenMs = 0L,
+            approved = true
         )
         savePairingsMeta(listOf(car))
         secure.edit().putString(secureKeyName(id), key).apply()
@@ -273,11 +321,20 @@ class Prefs(context: Context) {
         private const val KEY_LOCAL_URL = "local_url"
         private const val KEY_CERT_PIN = "lan_cert_pin"
         private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_STABLE_DEVICE = "stable_device_id"
         private const val KEY_PAIR_NEXT_STEPS = "pair_next_steps"
         private const val KEY_QUEUE = "send_queue"
         private const val QUEUE_MAX_AGE_MS = 2L * 60L * 60L * 1000L
+        /** Broken ANDROID_ID on some old emulators — treat as missing. */
+        private const val BAD_ANDROID_ID = "9774d56d682e549c"
 
         fun secureKeyName(pairingId: String): String = "aes_key_$pairingId"
+
+        fun normalizeAndroidId(raw: String?): String? {
+            val id = raw?.trim().orEmpty()
+            if (id.isBlank() || id.equals(BAD_ANDROID_ID, ignoreCase = true)) return null
+            return "a_$id"
+        }
 
         fun defaultLabel(topic: String): String {
             val suffix = topic.takeLast(6).ifBlank { "car" }

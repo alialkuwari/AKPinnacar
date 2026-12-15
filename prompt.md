@@ -34,7 +34,7 @@ One shared car has an Android head unit (HU) with internet. Google Maps works on
 
 How It Works
 
-1. Pair once: HU Settings shows a QR (no PIN). Android phones scan `pinnacar://pair#…` (secrets in fragment) into Pinnacar Client. iPhone/browser scan the web QR (`#t=&k=&s=`) into the HU local HTTPS PWA. First pin from a new device needs HU Approve.
+1. Pair once: HU Settings shows a QR (no PIN). Android phones use Pinnacar Client → Scan pairing QR (`pinnacar://pair#…`, secrets in fragment). iPhone/browser scan the web QR (`#t=&k=&s=`) into the HU local HTTPS PWA. The phone stays unapproved until the HU taps Approve (Share stays hidden until then).
 2. Send: Android → system Share → Pinnacar Client. iPhone/browser → paste into the PWA and Send.
 3. Delivery (Settings): **Online** (ntfy), **Local Wi‑Fi** (Android → HU LAN `POST /pin`), or **Auto** (local then ntfy). Ciphertext only on the wire.
 4. Receive: HU decrypts; first pin from a new `deviceId` asks Approve/Block. Then shows the pin card → map target buttons + Dismiss.

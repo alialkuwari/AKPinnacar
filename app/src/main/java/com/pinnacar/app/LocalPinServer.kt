@@ -155,8 +155,12 @@ class LocalPinServer(
             }
             when (onCiphertext(body)) {
                 IngestResult.REVOKED -> respondText(socket, 403, "revoked")
+                IngestResult.BLOCKED -> respondText(socket, 403, "blocked")
+                IngestResult.REJECTED -> respondText(socket, 403, "rejected")
                 IngestResult.OK -> respondText(socket, 200, "acked")
                 IngestResult.PONG -> respondText(socket, 200, "pong")
+                IngestResult.PENDING -> respondText(socket, 200, "pending")
+                IngestResult.PAIR_OK -> respondText(socket, 200, "pair-ok")
                 IngestResult.DROPPED -> respondText(socket, 204, "")
             }
         } catch (_: Exception) {

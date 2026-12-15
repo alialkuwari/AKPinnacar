@@ -6,20 +6,43 @@
     <string name="cancel">إلغاء</string>
 
     <string name="wizard_title">اربط جهازاً بسيارة</string>
-    <string name="wizard_body">يعمل «أرسل إلى السيارة» بعد الاقتران بجسر المواقع على شاشة السيارة.\n\n1. في السيارة: الإعدادات → عرض رمز اقتران أندرويد\n2. امسح الرمز بكاميرا هذا الجهاز\n3. شارك رابط خريطة → اختر السيارة → وافق في السيارة أول مرة\n\nيمكنك اقتران أكثر من سيارة. حتى ذلك الحين يبقى خيار المشاركة مخفياً.</string>
+    <string name="wizard_body">يعمل «أرسل إلى السيارة» بعد الاقتران بجسر المواقع على شاشة السيارة.\n\n1. في السيارة: الإعدادات → عرض رمز اقتران أندرويد\n2. اضغط «إضافة سيارة جديدة» أدناه (أو استخدم كاميرا النظام)\n3. في السيارة اضغط موافقة\n\nتبقى المشاركة مخفية حتى توافق السيارة. يمكنك اقتران أكثر من سيارة.</string>
     <string name="wizard_status">بانتظار مسح رمز الاقتران…</string>
+    <string name="scan_qr">إضافة سيارة جديدة</string>
+    <string name="add_manual">إضافة سيارة يدوياً</string>
+    <string name="add_manual_title">الصق رابط الاقتران</string>
+    <string name="add_manual_hint">الصق رابط pinnacar://pair#… من السيارة (أو من رسالة).</string>
+    <string name="add_manual_paste">لصق من الحافظة</string>
+    <string name="add_manual_clipboard_empty">الحافظة فارغة</string>
+    <string name="add_manual_action">إضافة</string>
+    <string name="scan_hint">وجّه الكاميرا إلى رمز الاقتران على السيارة</string>
+    <string name="scan_camera_denied">إذن الكاميرا مطلوب لمسح الرمز</string>
+    <string name="scan_camera_error">تعذّر فتح الكاميرا</string>
+    <string name="pair_confirm_title">الاقتران مع %1$s؟</string>
+    <string name="pair_confirm_action">اقتران</string>
+    <string name="pair_waiting_approve">جارٍ الاقتران!</string>
+    <string name="pair_approve_timeout">لا رد من السيارة — افتح تطبيق السيارة، ثم أعد طلب الموافقة أو إضافة سيارة جديدة</string>
+    <string name="pair_status_waiting">جارٍ الاقتران!</string>
+    <string name="pair_blocked">محظور على السيارة — ألغِ الحظر هناك قبل الاقتران مجدداً</string>
+    <string name="pair_rejected">مرفوض على السيارة — اضغط «إعادة طلب الموافقة» للطلب مجدداً</string>
+    <string name="pair_local_failed_title">واي فاي المحلي لم يعمل</string>
+    <string name="pair_local_failed_body">تعذّر الوصول للسيارة على نفس الشبكة. هل تبدّل هذه السيارة إلى أونلاين (ntfy) وتعيد المحاولة؟ يجب أن تكون السيارة على أونلاين أو تلقائي في الإعدادات.</string>
+    <string name="pair_switch_online">استخدم الأونلاين</string>
 
     <string name="how_to_paired">جاهز: واتساب / الخرائط / المتصفح → مشاركة → أرسل إلى السيارة → اختر سيارة.</string>
-    <string name="paired_next_steps">التالي: شارك رابط خرائط Google مرة. في السيارة اضغط موافقة في المرة الأولى.</string>
+    <string name="paired_next_steps">جاهز لمشاركة روابط الخرائط إلى السيارة.</string>
     <string name="paired_status">مقترن بـ %1$d سيارة ✓</string>
-    <string name="paired_status_detail">المشاركة تختار سيارة. متصل = السيارة أجابت مؤخراً.</string>
-    <string name="paired_cars">السيارات المقترنة</string>
-    <string name="add_car_hint">أضف سيارة أخرى: امسح رمز اقترانها بهذا التطبيق.</string>
+    <string name="paired_status_detail">المشاركة تختار سيارة موافَقاً عليها. متصل = السيارة أجابت مؤخراً.</string>
+    <string name="paired_devices">الأجهزة المقترنة</string>
+    <string name="awaiting_approval">بانتظار الموافقة</string>
+    <string name="add_car_hint">أضف سيارة أخرى: اضغط «إضافة سيارة جديدة» وامسح رمزها.</string>
     <string name="car_rename">إعادة تسمية</string>
     <string name="car_unpair">إلغاء الاقتران</string>
     <string name="car_refresh">تحقق من الاتصال</string>
+    <string name="car_retry_approve">إعادة طلب الموافقة</string>
     <string name="car_status_connected">متصل</string>
     <string name="car_status_paired">مقترن</string>
+    <string name="car_status_waiting">بانتظار الموافقة على السيارة</string>
     <string name="car_checking">جارٍ التحقق…</string>
 
     <string name="share_pick_car">الإرسال إلى أي سيارة؟</string>
@@ -35,8 +58,8 @@
     <string name="unpaired">تم إلغاء الاقتران</string>
     <string name="revoked_repair">مرفوض: أُلغي هذا الجهاز على السيارة. أُزيلت السيارة — امسح رمز QR للاقتران من جديد.</string>
     <string name="invalid_pairing">رابط اقتران غير صالح</string>
-    <string name="paired_ok">تم الاقتران ✓ — مشاركة → أرسل إلى السيارة متاح</string>
-    <string name="paired_ok_added">أُضيفت السيارة ✓</string>
+    <string name="paired_ok">تمت الموافقة ✓ — مشاركة → أرسل إلى السيارة متاح</string>
+    <string name="paired_ok_added">تمت الموافقة ✓</string>
     <string name="not_paired">غير مقترن</string>
     <string name="scan_qr_first">اقترن بسيارة أولاً — افتح «أرسل إلى السيارة» وامسح رمز السيارة</string>
     <string name="no_link">لا يوجد رابط للإرسال</string>

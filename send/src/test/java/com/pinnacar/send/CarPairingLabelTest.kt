@@ -24,10 +24,13 @@ class CarPairingLabelTest {
             localUrl = "",
             certPin = "",
             deviceId = "d",
-            lastSeenMs = now - 1_000L
+            lastSeenMs = now - 1_000L,
+            approved = true
         )
         assertEquals(CarLinkStatus.CONNECTED, fresh.shortStatus(now))
         val stale = fresh.copy(lastSeenMs = now - 120_000L)
         assertEquals(CarLinkStatus.PAIRED, stale.shortStatus(now))
+        val waiting = fresh.copy(approved = false)
+        assertEquals(CarLinkStatus.WAITING_APPROVAL, waiting.shortStatus(now))
     }
 }

@@ -12,7 +12,7 @@ import java.util.Locale
  */
 object LinkExpander {
     private const val MAX_HOPS = 5
-    private const val TIMEOUT_MS = 4_000
+    private const val TIMEOUT_MS = 2_500
     private const val MAX_BODY = 256 * 1024
 
     private val SHORT_HOST_SUFFIXES = listOf(

@@ -213,6 +213,30 @@ class ParserTest {
         }
     }
 
+    /** Maps HTML often embeds out-of-range numbers; must not throw (HU crash). */
+    @Test
+    fun htmlOutOfRangeLatDoesNotCrash() {
+        val html = """
+            <html><body>
+            <script>{"lat":100.123456,"lon":51.531000}</script>
+            100.123456, 51.531000
+            </body></html>
+        """.trimIndent()
+        val pin = Parser.parse(html)
+        assertFalse(pin.hasCoordinates)
+        val snippet = Parser.parseHtmlSnippet(html)
+        assertTrue(snippet == null || !snippet.hasCoordinates)
+    }
+
+    @Test
+    fun htmlValidJsonLatAccepted() {
+        val html = """{"latitude":25.285400,"longitude":51.531000}"""
+        val pin = Parser.parseHtmlSnippet(html)
+        assertTrue(pin != null && pin.hasCoordinates)
+        assertEquals(25.285400, pin!!.lat, 0.000001)
+        assertEquals(51.531000, pin.lon, 0.000001)
+    }
+
     @Test
     fun clipLabel60() {
         val long = "a".repeat(80)

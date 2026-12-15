@@ -7,7 +7,7 @@ enum class DeliveryMode(val wire: String) {
 
     companion object {
         fun fromWire(raw: String?): DeliveryMode {
-            return entries.firstOrNull { it.wire.equals(raw?.trim(), ignoreCase = true) } ?: ONLINE
+            return entries.firstOrNull { it.wire.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
         }
     }
 }

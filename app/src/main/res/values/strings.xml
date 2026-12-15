@@ -6,7 +6,9 @@
     <string name="channel_service">Relay listener</string>
     <string name="notification_listening">Listening for pins…</string>
     <string name="notification_new_pin">New pin</string>
-    <string name="notification_new_device">New device wants to send</string>
+    <string name="notification_new_device">%1$s wants to pair</string>
+    <string name="notification_unknown_device">A device</string>
+    <string name="notification_tap_to_pair">Tap to Approve or Reject</string>
     <string name="notification_revoked_device">Revoked device tried to send</string>
     <string name="notification_revoked_device_text">%1$s is revoked. Unpair on the device and scan the QR to re-pair.</string>
     <string name="notification_from">from %1$s</string>
@@ -15,7 +17,7 @@
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="waiting_for_pin">Waiting for a pin…</string>
-    <string name="setup_pair_hint">No devices paired yet\n\n1. Open Settings → Show pairing QR (Android app)\n2. Scan with the device camera (Pinnacar Client)\n3. Share a map link once → Approve on this screen\n\nAfter that, pins appear here automatically.</string>
+    <string name="setup_pair_hint">No devices paired yet\n\n1. Open Settings → Show pairing QR (Android app)\n2. On the phone: Pinnacar Client → ADD NEW CAR\n3. Tap Approve here\n\nAfter that, shared pins appear here automatically.</string>
     <string name="setup_open_settings">Open Settings to pair</string>
     <string name="waiting_paired_hint">Waiting for a pin from a paired device…</string>
     <string name="resolving">Resolving…</string>
@@ -57,10 +59,10 @@
     <string name="show_pairing_qr">Show pairing QR (Android app)</string>
     <string name="reset_paired_devices">Reset paired devices</string>
     <string name="reset_paired_devices_title">Reset paired devices?</string>
-    <string name="reset_paired_devices_body">Clears every device (and the revoke denylist) and creates a new topic and encryption key. Devices must scan the QR again. Other app settings are kept.</string>
+    <string name="reset_paired_devices_body">Clears paired and pending devices and the revoke denylist, and creates a new topic and encryption key. The blocked list is kept. Devices must scan the QR again. Other app settings are kept.</string>
     <string name="reset_app">Reset app</string>
     <string name="reset_app_title">Reset the entire app?</string>
-    <string name="reset_app_body">This clears all settings, paired devices, and the encryption key. Language returns to system default. You will need to pair devices again.</string>
+    <string name="reset_app_body">This clears all settings, paired devices, the blocked list, the revoke denylist, and the encryption key. Language returns to system default. You will need to pair devices again.</string>
     <string name="reset_app_confirm_title">Are you sure?</string>
     <string name="reset_app_confirm_body">This cannot be undone. Reset everything to defaults?</string>
     <string name="continue_action">Continue</string>
@@ -68,14 +70,34 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
 
+    <string name="awaiting_approval">Awaiting approval</string>
+    <string name="no_awaiting_devices">No devices waiting</string>
     <string name="paired_devices">Paired devices</string>
-    <string name="paired_devices_hint">After a device scans the QR, its first pin needs Approve on this screen (blocks accidental scans). Revoke denylists that deviceId — it cannot Approve again until it re-pairs (new identity).</string>
-    <string name="no_devices">No devices yet</string>
+    <string name="paired_devices_hint">Approve waiting requests to allow Share. Reject dismisses this request only. Block refuses that device until you Unblock it. Revoke denylists an allowed id until Reset or a new phone identity.</string>
+    <string name="no_devices">No paired devices yet</string>
+    <string name="blocked_devices">Blocked devices</string>
+    <string name="blocked_devices_open">Blocked devices (%1$d)</string>
+    <string name="blocked_devices_hint">Blocked phones cannot pair or send until you Unblock them, Reset all blocks, or Reset app.</string>
+    <string name="no_blocked_devices">No blocked devices</string>
+    <string name="reset_blocked_devices">Reset all blocks</string>
+    <string name="reset_blocked_devices_title">Reset all blocks?</string>
+    <string name="reset_blocked_devices_body">Removes every blocked device from this list only. Paired devices, topic, and keys are unchanged.</string>
     <string name="device_approve">Approve</string>
+    <string name="device_reject">Reject</string>
     <string name="device_block">Block</string>
+    <string name="device_unblock">Unblock</string>
+    <string name="device_remove_block">Unblock</string>
     <string name="device_revoke">Revoke</string>
     <string name="device_pending_status">Waiting for device approval…</string>
-    <string name="device_pending_prompt">New device wants to send. Approve %1$s?</string>
+    <string name="device_pending_prompt">%1$s wants to pair. Approve?</string>
+    <string name="confirm_reject_title">Reject device?</string>
+    <string name="confirm_reject_body">Are you sure you want to reject \"%1$s\"?</string>
+    <string name="confirm_block_title">Block device?</string>
+    <string name="confirm_block_body">Are you sure you want to block \"%1$s\"?</string>
+    <string name="confirm_revoke_title">Revoke this device?</string>
+    <string name="confirm_revoke_body">%1$s must unpair and scan the QR again. The id stays denylisted until Reset or a new phone identity.</string>
+    <string name="confirm_unblock_title">Unblock device?</string>
+    <string name="confirm_unblock_body">Are you sure you want to unblock \"%1$s\"?</string>
 
     <string name="google_maps_section">Google Maps</string>
     <string name="maps_navigate">Navigate</string>
@@ -88,5 +110,5 @@
     <string name="relay_server_url">Relay server URL</string>
 
     <string name="pair_android_phone">Pair Android device</string>
-    <string name="pair_qr_hint">Install Pinnacar Client and scan with the device camera. The first pin from that device still needs Approve on the car.</string>
+    <string name="pair_qr_hint">Install Pinnacar Client → ADD NEW CAR. Approve on this car before the phone can Share.</string>
 </resources>

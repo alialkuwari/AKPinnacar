@@ -186,6 +186,10 @@
   const MAX_CIPHERTEXT_BYTES = 4 * 1024;
   const REVOKED_TEXT = 'pinnacar:cmd:revoked';
   const NTFY_REVOKED_TITLE = 'pinnacar-cmd-revoked';
+  const BLOCKED_TEXT = 'pinnacar:cmd:blocked';
+  const NTFY_BLOCKED_TITLE = 'pinnacar-cmd-blocked';
+  const REJECTED_TEXT = 'pinnacar:cmd:rejected';
+  const NTFY_REJECTED_TITLE = 'pinnacar-cmd-rejected';
   const ACK_TEXT = 'pinnacar:cmd:ack';
   const NTFY_ACK_TITLE = 'pinnacar-cmd-ack';
 
@@ -245,7 +249,7 @@
     }
   }
 
-  /** Returns 'ack' | 'revoked' | 'timeout' */
+  /** Returns 'ack' | 'revoked' | 'blocked' | 'rejected' | 'timeout' */
   async function pollDeliveryOutcome(cfg, myDeviceId, pinId) {
     const key = await importKey(cfg.keyB64);
     await new Promise(function (r) { setTimeout(r, 1000); });
@@ -264,12 +268,18 @@
           try { obj = JSON.parse(line); } catch (e) { continue; }
           if (obj.event !== 'message') continue;
           const title = (obj.title || '').toString().toLowerCase();
-          if (title && title !== NTFY_REVOKED_TITLE && title !== NTFY_ACK_TITLE) continue;
+          if (title &&
+              title !== NTFY_REVOKED_TITLE &&
+              title !== NTFY_BLOCKED_TITLE &&
+              title !== NTFY_REJECTED_TITLE &&
+              title !== NTFY_ACK_TITLE) continue;
           const body = obj.message || obj.body || '';
           if (!body) continue;
           const payload = await decryptPayload(key, body);
           if (!payload) continue;
           if (payload.text === REVOKED_TEXT && payload.deviceId === myDeviceId) return 'revoked';
+          if (payload.text === BLOCKED_TEXT && payload.deviceId === myDeviceId) return 'blocked';
+          if (payload.text === REJECTED_TEXT && payload.deviceId === myDeviceId) return 'rejected';
           if (payload.text === ACK_TEXT && payload.label === pinId) return 'ack';
         }
       } catch (e) { /* retry */ }
@@ -301,6 +311,8 @@
     await publish(cfg, bodyB64);
     const outcome = await pollDeliveryOutcome(cfg, item.payload.deviceId, item.payload.id);
     if (outcome === 'revoked') throw new Error('revoked');
+    if (outcome === 'blocked') throw new Error('blocked');
+    if (outcome === 'rejected') throw new Error('rejected');
     if (outcome === 'timeout') throw new Error('unreachable');
   }
 
@@ -346,6 +358,10 @@
     } catch (e) {
       if (e && e.message === 'revoked') {
         clearPairing('Rejected: this device was revoked on the car. Scan the QR to re-pair.');
+      } else if (e && e.message === 'blocked') {
+        clearPairing('Blocked on the car — Unblock there before pairing again.');
+      } else if (e && e.message === 'rejected') {
+        clearPairing('Rejected on the car — scan the QR to ask again.');
       } else if (e && e.message === 'unreachable') {
         setStatus('Car did not respond — offline or unreachable', 'err');
       } else if (e && e.message === 'too large') {

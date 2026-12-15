@@ -27,6 +27,16 @@ class PrefsPairingTest {
     }
 
     @Test
+    fun parseMissingModeDefaultsAuto() {
+        val link =
+            "pinnacar://pair#t=$topic&k=${java.net.URLEncoder.encode(keyB64, "UTF-8")}" +
+                "&s=https%3A%2F%2Fntfy.sh"
+        val parsed = Prefs.parsePairingLink(link)
+        assertNotNull(parsed)
+        assertEquals(DeliveryMode.AUTO, parsed!!.mode)
+    }
+
+    @Test
     fun parseIgnoresLegacyPinHash() {
         val link =
             "pinnacar://pair#t=$topic&k=${java.net.URLEncoder.encode(keyB64, "UTF-8")}&ph=deadbeef"
@@ -88,5 +98,13 @@ class PrefsPairingTest {
             "pinnacar://pair#t=$topic&k=${java.net.URLEncoder.encode(keyB64, "UTF-8")}" +
                 "&s=http%3A%2F%2Fntfy.example"
         assertNull(Prefs.parsePairingLink(link))
+    }
+
+    @Test
+    fun normalizeAndroidIdStablePrefix() {
+        assertEquals("a_abc123", Prefs.normalizeAndroidId("abc123"))
+        assertNull(Prefs.normalizeAndroidId(null))
+        assertNull(Prefs.normalizeAndroidId(""))
+        assertNull(Prefs.normalizeAndroidId("9774d56d682e549c"))
     }
 }

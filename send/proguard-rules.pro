@@ -12,3 +12,7 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
 -dontwarn javax.annotation.concurrent.**
+# CameraX / Play Integrity (R8 missing optional stubs).
+-dontwarn androidx.camera.**
+-dontwarn com.google.android.play.core.integrity.**
+-keep class androidx.camera.** { *; }

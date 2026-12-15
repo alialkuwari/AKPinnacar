@@ -95,7 +95,7 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putString(KEY_LAST_MSG, value).apply()
 
     var deliveryMode: DeliveryMode
-        get() = DeliveryMode.fromWire(prefs.getString(KEY_DELIVERY_MODE, DeliveryMode.ONLINE.wire))
+        get() = DeliveryMode.fromWire(prefs.getString(KEY_DELIVERY_MODE, DeliveryMode.AUTO.wire))
         set(value) = prefs.edit().putString(KEY_DELIVERY_MODE, value.wire).apply()
 
     var localPort: Int
@@ -104,8 +104,12 @@ class Prefs(context: Context) {
 
     fun keyBytes(): ByteArray = Base64.decode(keyBase64, Base64.NO_WRAP)
 
-    /** New topic + AES key; clears devices, revoked denylist, and replay history. Keeps other settings. */
+    /**
+     * New topic + AES key; clears paired/pending devices, revoke denylist, and replay history.
+     * Keeps BLOCKED devices (only [resetApp] clears the block list) and other settings.
+     */
     fun resetChannel(): Pair<String, String> {
+        val blockedOnly = listDevices().filter { it.status == DeviceStatus.BLOCKED }
         val newTopic = "pc_" + UUID.randomUUID().toString().replace("-", "")
         val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val keyB64 = Base64.encodeToString(key, Base64.NO_WRAP)
@@ -114,10 +118,10 @@ class Prefs(context: Context) {
             .putString(KEY_TOPIC, newTopic)
             .putString(KEY_LAST_MSG, "")
             .putString(KEY_SEEN_IDS, "")
-            .putString(KEY_DEVICES, "[]")
             .putString(KEY_REVOKED_IDS, "[]")
             .putString(KEY_LEAF_PIN, "")
             .commit()
+        saveDevices(blockedOnly)
         secure.edit().putString(KEY_AES, keyB64).commit()
         prefs.edit().remove(KEY_AES).commit()
         LanCertFactory.clear(appContext)
@@ -241,6 +245,14 @@ class Prefs(context: Context) {
         val before = listDevices().size
         saveDevices(listDevices().filterNot { it.id == id })
         PinLog.i("prefs forget device=${PinLog.idPrefix(id)} before=$before after=${listDevices().size}")
+    }
+
+    /** Drop every BLOCKED entry only — paired/pending and revoke denylist stay. */
+    fun clearBlockedDevices() {
+        val before = listDevices()
+        val kept = before.filter { it.status != DeviceStatus.BLOCKED }
+        saveDevices(kept)
+        PinLog.i("prefs clearBlocked removed=${before.size - kept.size} kept=${kept.size}")
     }
 
     /** Settings Revoke: forget + permanent denylist until Reset or new deviceId. */

@@ -37,6 +37,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -50,6 +51,8 @@ class RelayService : Service() {
     private var localServer: LocalPinServer? = null
     private var syncLocalJob: Job? = null
     private val localMutex = Mutex()
+    /** After HU Reject: next LAN pair-request gets 403 rejected (then cleared). */
+    private val recentRejects = ConcurrentHashMap<String, Long>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,6 +71,44 @@ class RelayService : Service() {
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_PUBLISH_PAIR_OK -> {
+                promoteForeground()
+                val deviceId = intent.getStringExtra(EXTRA_DEVICE_ID).orEmpty()
+                val label = intent.getStringExtra(EXTRA_FROM).orEmpty()
+                if (deviceId.isNotBlank()) {
+                    // onStartCommand is main-thread — ntfy POST must not run here.
+                    scope.launch(Dispatchers.IO) {
+                        publishPairOk(deviceId, label.ifBlank { deviceId }, viaNtfy = true)
+                    }
+                }
+                if (listenJob?.isActive != true) startListening()
+                return START_STICKY
+            }
+            ACTION_PUBLISH_BLOCKED -> {
+                promoteForeground()
+                val deviceId = intent.getStringExtra(EXTRA_DEVICE_ID).orEmpty()
+                val label = intent.getStringExtra(EXTRA_FROM).orEmpty()
+                if (deviceId.isNotBlank()) {
+                    scope.launch(Dispatchers.IO) {
+                        publishBlockedNotice(deviceId, label.ifBlank { deviceId })
+                    }
+                }
+                if (listenJob?.isActive != true) startListening()
+                return START_STICKY
+            }
+            ACTION_PUBLISH_REJECTED -> {
+                promoteForeground()
+                val deviceId = intent.getStringExtra(EXTRA_DEVICE_ID).orEmpty()
+                val label = intent.getStringExtra(EXTRA_FROM).orEmpty()
+                if (deviceId.isNotBlank()) {
+                    markRecentReject(deviceId)
+                    scope.launch(Dispatchers.IO) {
+                        publishRejectedNotice(deviceId, label.ifBlank { deviceId })
+                    }
+                }
+                if (listenJob?.isActive != true) startListening()
+                return START_STICKY
             }
             ACTION_REFRESH_LOCAL, ACTION_RELOAD_CHANNEL -> {
                 // Drop in-flight ntfy so mode/topic/key changes take effect immediately;
@@ -263,8 +304,11 @@ class RelayService : Service() {
 
         // Control echoes from this HU — ignore.
         if (Crypto.isRevokedCommand(payload) ||
+            Crypto.isBlockedCommand(payload) ||
+            Crypto.isRejectedCommand(payload) ||
             Crypto.isAckCommand(payload) ||
-            Crypto.isPongCommand(payload)
+            Crypto.isPongCommand(payload) ||
+            Crypto.isPairOkCommand(payload)
         ) {
             PinLog.d("ingest ignore control echo text=${payload.text.take(24)}")
             return IngestResult.DROPPED
@@ -301,6 +345,11 @@ class RelayService : Service() {
             return IngestResult.PONG
         }
 
+        // Pairing handshake: gate Share on the phone until HU Approves.
+        if (Crypto.isPairRequestCommand(payload)) {
+            return ingestPairRequest(payload, deviceId, label, signalRevokeViaNtfy)
+        }
+
         val prior = prefs.deviceStatus(deviceId)
         PinLog.i(
             "ingest id=${payload.id.take(8)} device=${PinLog.idPrefix(deviceId)} " +
@@ -308,8 +357,11 @@ class RelayService : Service() {
         )
         when (prior) {
             DeviceStatus.BLOCKED -> {
-                PinLog.i("ingest blocked drop device=${PinLog.idPrefix(deviceId)}")
-                return IngestResult.DROPPED
+                PinLog.i("ingest blocked → notify device=${PinLog.idPrefix(deviceId)}")
+                if (signalRevokeViaNtfy && prefs.deliveryMode != DeliveryMode.LOCAL) {
+                    publishBlockedNotice(deviceId, label)
+                }
+                return IngestResult.BLOCKED
             }
             DeviceStatus.ALLOWED -> {
                 deliverPin(payload, DeviceStatus.ALLOWED)
@@ -329,6 +381,67 @@ class RelayService : Service() {
                 return IngestResult.OK
             }
         }
+    }
+
+    private fun ingestPairRequest(
+        payload: PinPayload,
+        deviceId: String,
+        label: String,
+        signalRevokeViaNtfy: Boolean
+    ): IngestResult {
+        val prior = prefs.deviceStatus(deviceId)
+        PinLog.i(
+            "ingest pair-request device=${PinLog.idPrefix(deviceId)} prior=${prior?.wire ?: "new"}"
+        )
+        if (takeRecentReject(deviceId)) {
+            if (signalRevokeViaNtfy && prefs.deliveryMode != DeliveryMode.LOCAL) {
+                publishRejectedNotice(deviceId, label)
+            }
+            return IngestResult.REJECTED
+        }
+        when (prior) {
+            DeviceStatus.BLOCKED -> {
+                if (signalRevokeViaNtfy && prefs.deliveryMode != DeliveryMode.LOCAL) {
+                    publishBlockedNotice(deviceId, label)
+                }
+                return IngestResult.BLOCKED
+            }
+            DeviceStatus.ALLOWED -> {
+                publishPairOk(deviceId, label, signalRevokeViaNtfy)
+                return IngestResult.PAIR_OK
+            }
+            DeviceStatus.PENDING -> {
+                deliverPin(payload, DeviceStatus.PENDING)
+                return IngestResult.PENDING
+            }
+            null -> {
+                prefs.upsertDevice(deviceId, label, DeviceStatus.PENDING)
+                deliverPin(payload, DeviceStatus.PENDING)
+                return IngestResult.PENDING
+            }
+        }
+    }
+
+    private fun markRecentReject(deviceId: String) {
+        if (deviceId.isBlank()) return
+        recentRejects[deviceId] = System.currentTimeMillis()
+    }
+
+    /**
+     * Short window so an in-flight LOCAL poll can see REJECTED once.
+     * Longer windows poison Retry Approve / re-scan after the phone already got the reject.
+     */
+    private fun takeRecentReject(deviceId: String): Boolean {
+        val t = recentRejects.remove(deviceId) ?: return false
+        return System.currentTimeMillis() - t < RECENT_REJECT_TTL_MS
+    }
+
+    private fun publishPairOk(deviceId: String, label: String, viaNtfy: Boolean) {
+        if (!viaNtfy || prefs.deliveryMode == DeliveryMode.LOCAL) return
+        publishControlNotice(
+            Crypto.newPairOkPayload(label, deviceId),
+            Crypto.NTFY_PAIR_OK_TITLE
+        )
     }
 
     private fun publishAckIfNeeded(
@@ -373,14 +486,30 @@ class RelayService : Service() {
         )
     }
 
+    private fun publishBlockedNotice(deviceId: String, label: String) {
+        if (prefs.deliveryMode == DeliveryMode.LOCAL) return
+        publishControlNotice(
+            Crypto.newBlockedPayload(label, deviceId),
+            Crypto.NTFY_BLOCKED_TITLE
+        )
+    }
+
+    private fun publishRejectedNotice(deviceId: String, label: String) {
+        if (prefs.deliveryMode == DeliveryMode.LOCAL) return
+        publishControlNotice(
+            Crypto.newRejectedPayload(label, deviceId),
+            Crypto.NTFY_REJECTED_TITLE
+        )
+    }
+
     private fun publishControlNotice(payload: PinPayload, title: String) {
         try {
             val body = Crypto.encrypt(prefs.keyBytes(), payload)
             val url = URL("${prefs.relayServer.trimEnd('/')}/${prefs.topic}")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 8_000
-                readTimeout = 10_000
+                connectTimeout = 3_000
+                readTimeout = 5_000
                 doOutput = true
                 setRequestProperty("Content-Type", "text/plain; charset=utf-8")
                 setRequestProperty("Title", title)
@@ -424,8 +553,10 @@ class RelayService : Service() {
         }
 
         showPinNotification(payload, deviceStatus)
-        // PENDING: notification only — no fullscreen / bring-to-front (accidental QR spam).
-        if (deviceStatus != DeviceStatus.PENDING) {
+        // PENDING map pins: notification only (accidental QR spam).
+        // Pairing handshake: bring Approve UI forward — the phone is actively waiting.
+        val pairRequest = Crypto.isPairRequestCommand(payload)
+        if (deviceStatus != DeviceStatus.PENDING || pairRequest) {
             bringPinUiToFront(payload, deviceStatus)
         }
     }
@@ -469,17 +600,26 @@ class RelayService : Service() {
     }
 
     private fun showPinNotification(payload: PinPayload, deviceStatus: DeviceStatus) {
+        val deviceId = payload.deviceId.ifBlank { PinPayload.DEVICE_WEB }
         val open = pinOpenIntent(payload, deviceStatus)
+        val requestCode = if (deviceStatus == DeviceStatus.PENDING) {
+            deviceId.hashCode() xor 0x51A1
+        } else {
+            payload.id.hashCode()
+        }
         val pi = PendingIntent.getActivity(
-            this, payload.id.hashCode(), open,
+            this, requestCode, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val who = payload.from.ifBlank { payload.deviceId }.ifBlank { getString(R.string.notification_unknown_device) }
         val title = if (deviceStatus == DeviceStatus.PENDING) {
-            getString(R.string.notification_new_device)
+            getString(R.string.notification_new_device, who)
         } else {
             payload.label.ifBlank { getString(R.string.notification_new_pin) }
         }
-        val text = if (payload.from.isNotBlank()) {
+        val text = if (deviceStatus == DeviceStatus.PENDING) {
+            getString(R.string.notification_tap_to_pair)
+        } else if (payload.from.isNotBlank()) {
             getString(R.string.notification_from, payload.from)
         } else {
             getString(R.string.notification_tap_to_open)
@@ -498,14 +638,17 @@ class RelayService : Service() {
             .setAutoCancel(true)
             .setContentIntent(pi)
         if (pending) {
-            builder.setDefaults(Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)
+            // Phone retries pair-request with fresh ids; keep one alert per device.
+            builder
+                .setOnlyAlertOnce(true)
+                .setDefaults(Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)
         } else {
             builder
                 .setDefaults(Notification.DEFAULT_ALL)
                 .setFullScreenIntent(pi, true)
         }
         getSystemService(NotificationManager::class.java)
-            .notify(NOTIF_PIN_BASE + (payload.id.hashCode() and 0xFFFF), builder.build())
+            .notify(pinNotificationId(deviceStatus, payload.id, deviceId), builder.build())
     }
 
     private fun ensureChannels() {
@@ -586,6 +729,12 @@ class RelayService : Service() {
         const val ACTION_REFRESH_LOCAL = "com.pinnacar.app.ACTION_REFRESH_LOCAL"
         /** After reset channel/app: abort ntfy long-poll and rebuild local server with new key. */
         const val ACTION_RELOAD_CHANNEL = "com.pinnacar.app.ACTION_RELOAD_CHANNEL"
+        /** After HU Approve: notify waiting client (ntfy pair-ok). */
+        const val ACTION_PUBLISH_PAIR_OK = "com.pinnacar.app.ACTION_PUBLISH_PAIR_OK"
+        /** After HU Block: notify client (ntfy blocked). */
+        const val ACTION_PUBLISH_BLOCKED = "com.pinnacar.app.ACTION_PUBLISH_BLOCKED"
+        /** After HU Reject: notify client (ntfy rejected). */
+        const val ACTION_PUBLISH_REJECTED = "com.pinnacar.app.ACTION_PUBLISH_REJECTED"
         const val EXTRA_TEXT = "text"
         const val EXTRA_LABEL = "label"
         const val EXTRA_FROM = "from"
@@ -597,7 +746,34 @@ class RelayService : Service() {
         private const val CHANNEL_PINS = "pins"
         private const val NOTIF_SERVICE = 1
         private const val NOTIF_PIN_BASE = 1000
+        /** Stable id space for PENDING pair / first-pin alerts (one per device). */
+        private const val NOTIF_PENDING_BASE = 2000
         private const val NOTIF_REVOKED = 42
+        /** Enough for 1–2 LOCAL polls; short enough that Retry Approve creates PENDING. */
+        private const val RECENT_REJECT_TTL_MS = 8_000L
+
+        /**
+         * PENDING pair retries reuse one notification id per device so LAN/ntfy
+         * re-posts replace instead of stacking. Allowed pins stay per-message.
+         */
+        internal fun pinNotificationId(
+            deviceStatus: DeviceStatus,
+            payloadId: String,
+            deviceId: String
+        ): Int {
+            return if (deviceStatus == DeviceStatus.PENDING) {
+                NOTIF_PENDING_BASE + (deviceId.hashCode() and 0xFFFF)
+            } else {
+                NOTIF_PIN_BASE + (payloadId.hashCode() and 0xFFFF)
+            }
+        }
+
+        /** Drop the single PENDING alert for [deviceId] after Approve / Reject / Block. */
+        fun cancelPendingDeviceNotification(context: Context, deviceId: String) {
+            if (deviceId.isBlank()) return
+            val id = pinNotificationId(DeviceStatus.PENDING, payloadId = "", deviceId = deviceId)
+            context.getSystemService(NotificationManager::class.java).cancel(id)
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, RelayService::class.java)
@@ -615,6 +791,45 @@ class RelayService : Service() {
         /** Call after [Prefs.resetChannel] / [Prefs.resetApp] while the process stays alive. */
         fun reloadChannel(context: Context) {
             startWithAction(context, ACTION_RELOAD_CHANNEL)
+        }
+
+        /** After Approve: tell a waiting phone the deviceId is allowed. */
+        fun publishPairOkAfterApprove(context: Context, deviceId: String, label: String) {
+            val intent = Intent(context, RelayService::class.java)
+                .setAction(ACTION_PUBLISH_PAIR_OK)
+                .putExtra(EXTRA_DEVICE_ID, deviceId)
+                .putExtra(EXTRA_FROM, label)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        /** After Block: tell the phone this deviceId is refused. */
+        fun publishBlockedAfterBlock(context: Context, deviceId: String, label: String) {
+            val intent = Intent(context, RelayService::class.java)
+                .setAction(ACTION_PUBLISH_BLOCKED)
+                .putExtra(EXTRA_DEVICE_ID, deviceId)
+                .putExtra(EXTRA_FROM, label)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        /** After Reject: tell the phone Approve was declined this time. */
+        fun publishRejectedAfterReject(context: Context, deviceId: String, label: String) {
+            val intent = Intent(context, RelayService::class.java)
+                .setAction(ACTION_PUBLISH_REJECTED)
+                .putExtra(EXTRA_DEVICE_ID, deviceId)
+                .putExtra(EXTRA_FROM, label)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
         }
 
         private fun startWithAction(context: Context, action: String) {

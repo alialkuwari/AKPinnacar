@@ -6,7 +6,9 @@
     <string name="channel_service">مستمع الترحيل</string>
     <string name="notification_listening">جارٍ الاستماع للنقاط…</string>
     <string name="notification_new_pin">نقطة جديدة</string>
-    <string name="notification_new_device">جهاز جديد يريد الإرسال</string>
+    <string name="notification_new_device">%1$s يريد الاقتران</string>
+    <string name="notification_unknown_device">جهاز</string>
+    <string name="notification_tap_to_pair">اضغط للموافقة أو الرفض</string>
     <string name="notification_revoked_device">جهاز ملغى حاول الإرسال</string>
     <string name="notification_revoked_device_text">%1$s ملغى. ألغِ الاقتران على الجهاز وامسح رمز QR للاقتران من جديد.</string>
     <string name="notification_from">من %1$s</string>
@@ -15,7 +17,7 @@
     <string name="settings">الإعدادات</string>
     <string name="back">رجوع</string>
     <string name="waiting_for_pin">بانتظار نقطة…</string>
-    <string name="setup_pair_hint">لا توجد أجهزة مقترنة بعد\n\n1. الإعدادات → عرض رمز اقتران أندرويد\n2. امسح الرمز بكاميرا الجهاز («أرسل إلى السيارة»)\n3. شارك رابط خريطة مرة → وافق على هذه الشاشة\n\nبعدها تظهر النقاط هنا تلقائياً.</string>
+    <string name="setup_pair_hint">لا توجد أجهزة مقترنة بعد\n\n1. الإعدادات → عرض رمز اقتران أندرويد\n2. على الهاتف: أرسل إلى السيارة → إضافة سيارة جديدة\n3. اضغط موافقة هنا\n\nبعدها تظهر النقاط المشتركة هنا تلقائياً.</string>
     <string name="setup_open_settings">فتح الإعدادات للاقتران</string>
     <string name="waiting_paired_hint">بانتظار نقطة من جهاز مقترن…</string>
     <string name="resolving">جارٍ التحليل…</string>
@@ -57,10 +59,10 @@
     <string name="show_pairing_qr">عرض رمز الاقتران (تطبيق أندرويد)</string>
     <string name="reset_paired_devices">إعادة تعيين الأجهزة المقترنة</string>
     <string name="reset_paired_devices_title">إعادة تعيين الأجهزة المقترنة؟</string>
-    <string name="reset_paired_devices_body">يُمسح كل جهاز (وقائمة الإلغاء) ويُنشأ موضوع ومفتاح تشفير جديدان. يجب على الأجهزة مسح رمز QR من جديد. تُحفظ بقية إعدادات التطبيق.</string>
+    <string name="reset_paired_devices_body">يُمسح الأجهزة المقترنة والمعلّقة وقائمة الإلغاء، ويُنشأ موضوع ومفتاح تشفير جديدان. تُبقى قائمة المحظورين. يجب على الأجهزة مسح رمز QR من جديد. تُحفظ بقية إعدادات التطبيق.</string>
     <string name="reset_app">إعادة تعيين التطبيق</string>
     <string name="reset_app_title">إعادة تعيين التطبيق بالكامل؟</string>
-    <string name="reset_app_body">سيمسح كل الإعدادات والأجهزة المقترنة ومفتاح التشفير. تعود اللغة إلى إعداد النظام. ستحتاج إلى اقتران الأجهزة من جديد.</string>
+    <string name="reset_app_body">سيمسح كل الإعدادات والأجهزة المقترنة وقائمة المحظورين وقائمة الإلغاء ومفتاح التشفير. تعود اللغة إلى إعداد النظام. ستحتاج إلى اقتران الأجهزة من جديد.</string>
     <string name="reset_app_confirm_title">هل أنت متأكد؟</string>
     <string name="reset_app_confirm_body">لا يمكن التراجع عن هذا. إعادة تعيين كل شيء إلى الإعدادات الافتراضية؟</string>
     <string name="continue_action">متابعة</string>
@@ -68,14 +70,34 @@
     <string name="cancel">إلغاء</string>
     <string name="close">إغلاق</string>
 
+    <string name="awaiting_approval">بانتظار الموافقة</string>
+    <string name="no_awaiting_devices">لا أجهزة بانتظار الموافقة</string>
     <string name="paired_devices">الأجهزة المقترنة</string>
-    <string name="paired_devices_hint">بعد مسح الجهاز لرمز QR، أول نقطة منه تحتاج موافقة هنا (لمنع المسح العرضي). الإلغاء يحظر معرّف الجهاز — لا يمكن الموافقة عليه مجدداً حتى يعيد الاقتران بهوية جديدة.</string>
-    <string name="no_devices">لا توجد أجهزة بعد</string>
+    <string name="paired_devices_hint">وافق على الطلبات للسماح بالمشاركة. الرفض يلغي هذا الطلب فقط. الحظر يرفض الجهاز حتى إلغاء الحظر. الإلغاء يضيف المعرّف المسموح لقائمة منع حتى إعادة التعيين أو هوية هاتف جديدة.</string>
+    <string name="no_devices">لا أجهزة مقترنة بعد</string>
+    <string name="blocked_devices">الأجهزة المحظورة</string>
+    <string name="blocked_devices_open">الأجهزة المحظورة (%1$d)</string>
+    <string name="blocked_devices_hint">الهواتف المحظورة لا تستطيع الاقتران أو الإرسال حتى إلغاء الحظر، أو إعادة تعيين كل الحظر، أو إعادة تعيين التطبيق.</string>
+    <string name="no_blocked_devices">لا أجهزة محظورة</string>
+    <string name="reset_blocked_devices">إعادة تعيين كل الحظر</string>
+    <string name="reset_blocked_devices_title">إعادة تعيين كل الحظر؟</string>
+    <string name="reset_blocked_devices_body">يزيل كل جهاز محظور من هذه القائمة فقط. الأجهزة المقترنة والموضوع والمفاتيح تبقى كما هي.</string>
     <string name="device_approve">موافقة</string>
+    <string name="device_reject">رفض</string>
     <string name="device_block">حظر</string>
+    <string name="device_unblock">إلغاء الحظر</string>
+    <string name="device_remove_block">إلغاء الحظر</string>
     <string name="device_revoke">إلغاء</string>
     <string name="device_pending_status">بانتظار موافقة الجهاز…</string>
-    <string name="device_pending_prompt">جهاز جديد يريد الإرسال. الموافقة على %1$s؟</string>
+    <string name="device_pending_prompt">%1$s يريد الاقتران. الموافقة؟</string>
+    <string name="confirm_reject_title">رفض الجهاز؟</string>
+    <string name="confirm_reject_body">هل أنت متأكد أنك تريد رفض \"%1$s\"؟</string>
+    <string name="confirm_block_title">حظر الجهاز؟</string>
+    <string name="confirm_block_body">هل أنت متأكد أنك تريد حظر \"%1$s\"؟</string>
+    <string name="confirm_revoke_title">إلغاء هذا الجهاز؟</string>
+    <string name="confirm_revoke_body">يجب على %1$s إلغاء الاقتران ومسح رمز QR مجدداً. يبقى المعرّف في قائمة المنع حتى إعادة التعيين أو هوية هاتف جديدة.</string>
+    <string name="confirm_unblock_title">إلغاء حظر الجهاز؟</string>
+    <string name="confirm_unblock_body">هل أنت متأكد أنك تريد إلغاء حظر \"%1$s\"؟</string>
 
     <string name="google_maps_section">خرائط Google</string>
     <string name="maps_navigate">تنقّل</string>
@@ -88,5 +110,5 @@
     <string name="relay_server_url">عنوان خادم الترحيل</string>
 
     <string name="pair_android_phone">اقتران جهاز أندرويد</string>
-    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة» وامسح الرمز بكاميرا الجهاز. أول نقطة من ذلك الجهاز ما زالت تحتاج موافقة في السيارة.</string>
+    <string name="pair_qr_hint">ثبّت «أرسل إلى السيارة» → إضافة سيارة جديدة. وافق على هذه السيارة قبل أن يستطيع الهاتف المشاركة.</string>
 </resources>

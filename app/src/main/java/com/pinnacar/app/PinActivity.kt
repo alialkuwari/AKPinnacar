@@ -1,6 +1,7 @@
 package com.pinnacar.app
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -54,6 +55,8 @@ class PinActivity : ComponentActivity() {
     private var targets by mutableStateOf<List<NavTarget>>(emptyList())
     private var status by mutableStateOf("")
     private var parseJob: Job? = null
+    /** Avoid Settings ↔ Pin reopen loop after user presses Back. */
+    private var launchedSetupSettings = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -91,6 +94,11 @@ class PinActivity : ComponentActivity() {
         RelayService.start(this)
         refreshTargets()
         handleIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+            openSetupSettings()
+        } else {
+            maybeOpenSetupSettings()
+        }
 
         setContent {
             val layoutDir =
@@ -110,7 +118,8 @@ class PinActivity : ComponentActivity() {
                             onOpen = { id -> openTarget(id) },
                             onDismiss = { dismissPin() },
                             onApprove = { approveDevice() },
-                            onBlock = { blockDevice() },
+                            onReject = { confirmRejectDevice() },
+                            onBlock = { confirmBlockDevice() },
                             onSettings = {
                                 startActivity(Intent(this, SettingsActivity::class.java))
                             }
@@ -207,12 +216,17 @@ class PinActivity : ComponentActivity() {
         status = getString(R.string.resolving)
         parseJob?.cancel()
         parseJob = CoroutineScope(Dispatchers.Main.immediate).launch {
-            val parsed = withContext(Dispatchers.IO) {
-                if (LinkExpander.needsExpansion(text) || text.contains("http", ignoreCase = true)) {
-                    LinkExpander.expandAndParse(text, label.ifBlank { null })
-                } else {
-                    Parser.parse(text, label.ifBlank { null })
+            val parsed = try {
+                withContext(Dispatchers.IO) {
+                    if (LinkExpander.needsExpansion(text) || text.contains("http", ignoreCase = true)) {
+                        LinkExpander.expandAndParse(text, label.ifBlank { null })
+                    } else {
+                        Parser.parse(text, label.ifBlank { null })
+                    }
                 }
+            } catch (t: Throwable) {
+                PinLog.w("parse failed: ${t.javaClass.simpleName}")
+                Parser.parse(label.ifBlank { "Shared pin" }, label.ifBlank { null })
             }
             pinState = UiPin(
                 parsed = parsed,
@@ -242,8 +256,16 @@ class PinActivity : ComponentActivity() {
             dismissPin()
             return
         }
-        prefs.upsertDevice(pin.deviceId, pin.from.ifBlank { pin.deviceId }, DeviceStatus.ALLOWED)
+        val label = pin.from.ifBlank { pin.deviceId }
+        prefs.upsertDevice(pin.deviceId, label, DeviceStatus.ALLOWED)
         PinLog.i("approve device=${PinLog.idPrefix(pin.deviceId)}")
+        RelayService.cancelPendingDeviceNotification(this, pin.deviceId)
+        RelayService.publishPairOkAfterApprove(this, pin.deviceId, label)
+        // Pairing handshake has no map destination — close after Approve.
+        if (pin.raw.trim() == com.pinnacar.crypto.Crypto.PAIR_REQUEST_TEXT) {
+            dismissPin()
+            return
+        }
         pinState = pin.copy(deviceStatus = DeviceStatus.ALLOWED)
         status = if (pin.parsed.hasCoordinates) {
             getString(R.string.ready)
@@ -252,13 +274,54 @@ class PinActivity : ComponentActivity() {
         }
     }
 
+    private fun confirmRejectDevice() {
+        val pin = pinState ?: return
+        val id = pin.deviceId.ifBlank { pin.from }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.confirm_reject_title)
+            .setMessage(getString(R.string.confirm_reject_body, id))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.device_reject) { _, _ -> rejectDevice() }
+            .show()
+    }
+
+    private fun confirmBlockDevice() {
+        val pin = pinState ?: return
+        val id = pin.deviceId.ifBlank { pin.from }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.confirm_block_title)
+            .setMessage(getString(R.string.confirm_block_body, id))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.device_block) { _, _ -> blockDevice() }
+            .show()
+    }
+
+    /** Dismiss this request only — notify phone; they can ask again (not blocked). */
+    private fun rejectDevice() {
+        val pin = pinState ?: return
+        if (pin.deviceId.isNotBlank()) {
+            val label = pin.from.ifBlank { pin.deviceId }
+            prefs.forgetDevice(pin.deviceId)
+            RelayService.cancelPendingDeviceNotification(this, pin.deviceId)
+            RelayService.publishRejectedAfterReject(this, pin.deviceId, label)
+            PinLog.i("reject (this time) device=${PinLog.idPrefix(pin.deviceId)}")
+        }
+        dismissPin()
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
+    /** Remember device as blocked — notify phone; future pins/pair requests are refused. */
     private fun blockDevice() {
         val pin = pinState ?: return
         if (pin.deviceId.isNotBlank()) {
-            prefs.upsertDevice(pin.deviceId, pin.from.ifBlank { pin.deviceId }, DeviceStatus.BLOCKED)
+            val label = pin.from.ifBlank { pin.deviceId }
+            prefs.upsertDevice(pin.deviceId, label, DeviceStatus.BLOCKED)
+            RelayService.cancelPendingDeviceNotification(this, pin.deviceId)
+            RelayService.publishBlockedAfterBlock(this, pin.deviceId, label)
             PinLog.i("block device=${PinLog.idPrefix(pin.deviceId)}")
         }
         dismissPin()
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     private fun openTarget(targetId: String) {
@@ -281,7 +344,7 @@ class PinActivity : ComponentActivity() {
         refreshIdleStatus()
     }
 
-    /** First-run / after reset / after last device revoked: show pairing wizard on the pin card. */
+    /** First-run / after reset / after last device revoked: idle copy + open Settings once. */
     private fun refreshIdleStatus() {
         if (pinState != null) return
         status = if (prefs.listDevices().isEmpty()) {
@@ -289,6 +352,20 @@ class PinActivity : ComponentActivity() {
         } else {
             getString(R.string.waiting_paired_hint)
         }
+        maybeOpenSetupSettings()
+    }
+
+    private fun maybeOpenSetupSettings() {
+        if (launchedSetupSettings) return
+        if (pinState != null) return
+        if (prefs.listDevices().isNotEmpty()) return
+        openSetupSettings()
+    }
+
+    private fun openSetupSettings() {
+        if (launchedSetupSettings) return
+        launchedSetupSettings = true
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     /**
@@ -329,6 +406,7 @@ class PinActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_OPEN_SETTINGS = "open_settings"
         @Volatile
         var isInForeground: Boolean = false
     }
@@ -352,6 +430,7 @@ private fun PinScreen(
     onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
     onApprove: () -> Unit,
+    onReject: () -> Unit,
     onBlock: () -> Unit,
     onSettings: () -> Unit
 ) {
@@ -420,6 +499,10 @@ private fun PinScreen(
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onApprove, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.device_approve), fontSize = 20.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onReject, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.device_reject), fontSize = 18.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onBlock, modifier = Modifier.fillMaxWidth()) {

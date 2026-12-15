@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -73,6 +74,11 @@ class SettingsActivity : ComponentActivity() {
                             prefs = prefs,
                             onBack = { finish() },
                             onResetPairedDevices = {
+                                prefs.listDevices().forEach { device ->
+                                    RelayService.cancelPendingDeviceNotification(
+                                        this@SettingsActivity, device.id
+                                    )
+                                }
                                 prefs.resetChannel()
                                 // Must abort ntfy long-poll; start() alone keeps the old topic.
                                 RelayService.reloadChannel(this@SettingsActivity)
@@ -80,6 +86,7 @@ class SettingsActivity : ComponentActivity() {
                                     Intent(RelayService.ACTION_ALLOWLIST_CHANGED)
                                         .setPackage(packageName)
                                 )
+                                // Stay here — empty allowlist; show pairing QR at top.
                             },
                             onResetApp = { performFullAppReset() },
                             onModeChanged = {
@@ -95,15 +102,19 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** Wipe prefs and replace this task with a fresh main pin screen. */
+    /** Wipe prefs and open Settings again (empty car → pairing QR first). */
     private fun performFullAppReset() {
-        Prefs(this).resetApp()
+        val prefs = Prefs(this)
+        prefs.listDevices().forEach { device ->
+            RelayService.cancelPendingDeviceNotification(this, device.id)
+        }
+        prefs.resetApp()
         RelayService.reloadChannel(this)
-        // CLEAR_TASK drops Settings; do not finishAndRemoveTask afterward
-        // (that would also kill the new PinActivity).
+        // CLEAR_TASK drops this Settings; land on Pin then Settings for pairing.
         startActivity(
             Intent(this, PinActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                putExtra(PinActivity.EXTRA_OPEN_SETTINGS, true)
             }
         )
     }
@@ -126,9 +137,12 @@ private fun SettingsScreen(
     var showQr by remember { mutableStateOf(false) }
     var showWebQr by remember { mutableStateOf(false) }
     var resetPairedConfirm by remember { mutableStateOf(false) }
+    var resetBlockedConfirm by remember { mutableStateOf(false) }
     var resetAppStep by remember { mutableStateOf(0) } // 0=none, 1=first, 2=second
     var channelVersion by remember { mutableStateOf(0) }
     var devicesTick by remember { mutableStateOf(0) }
+    var showBlockedPage by remember { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<DeviceConfirmAction?>(null) }
     val devices = remember(devicesTick, channelVersion) { prefs.listDevices() }
     val lanUrl = remember(deliveryMode, channelVersion) { prefs.lanBaseUrl().orEmpty() }
     val webPairUrl = remember(deliveryMode, channelVersion, lanUrl) { prefs.webPairingUrl() }
@@ -136,6 +150,9 @@ private fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var modeRefreshJob by remember { mutableStateOf<Job?>(null) }
     val appContext = LocalContext.current.applicationContext
+    val awaitingDevices = devices.filter { it.status == DeviceStatus.PENDING }
+    val pairedOnly = devices.filter { it.status == DeviceStatus.ALLOWED }
+    val blockedDevices = devices.filter { it.status == DeviceStatus.BLOCKED }
 
     fun selectLanguage(tag: String) {
         if (language == tag) return
@@ -154,6 +171,88 @@ private fun SettingsScreen(
             delay(300)
             onModeChanged()
         }
+    }
+
+    fun applyDeviceAction(action: DeviceConfirmAction) {
+        when (action.kind) {
+            DeviceConfirmKind.REJECT -> {
+                prefs.forgetDevice(action.deviceId)
+                RelayService.cancelPendingDeviceNotification(appContext, action.deviceId)
+                RelayService.publishRejectedAfterReject(
+                    appContext, action.deviceId, action.label
+                )
+            }
+            DeviceConfirmKind.BLOCK -> {
+                prefs.upsertDevice(action.deviceId, action.label, DeviceStatus.BLOCKED)
+                RelayService.cancelPendingDeviceNotification(appContext, action.deviceId)
+                RelayService.publishBlockedAfterBlock(
+                    appContext, action.deviceId, action.label
+                )
+            }
+            DeviceConfirmKind.REVOKE -> {
+                prefs.revokeDevice(action.deviceId)
+                RelayService.cancelPendingDeviceNotification(appContext, action.deviceId)
+                appContext.sendBroadcast(
+                    Intent(RelayService.ACTION_ALLOWLIST_CHANGED)
+                        .setPackage(appContext.packageName)
+                )
+            }
+            DeviceConfirmKind.UNBLOCK -> {
+                prefs.forgetDevice(action.deviceId)
+                appContext.sendBroadcast(
+                    Intent(RelayService.ACTION_ALLOWLIST_CHANGED)
+                        .setPackage(appContext.packageName)
+                )
+            }
+        }
+        devicesTick++
+        pendingAction = null
+    }
+
+    if (showBlockedPage) {
+        BlockedDevicesPage(
+            blockedDevices = blockedDevices,
+            onBack = { showBlockedPage = false },
+            onUnblock = { device ->
+                pendingAction = DeviceConfirmAction(
+                    DeviceConfirmKind.UNBLOCK,
+                    device.id,
+                    device.label.ifBlank { device.id }
+                )
+            },
+            onResetAll = { resetBlockedConfirm = true }
+        )
+        pendingAction?.let { action ->
+            DeviceConfirmDialog(
+                action = action,
+                onDismiss = { pendingAction = null },
+                onConfirm = { applyDeviceAction(action) }
+            )
+        }
+        if (resetBlockedConfirm) {
+            AlertDialog(
+                onDismissRequest = { resetBlockedConfirm = false },
+                title = { Text(stringResource(R.string.reset_blocked_devices_title)) },
+                text = { Text(stringResource(R.string.reset_blocked_devices_body)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        prefs.clearBlockedDevices()
+                        devicesTick++
+                        appContext.sendBroadcast(
+                            Intent(RelayService.ACTION_ALLOWLIST_CHANGED)
+                                .setPackage(appContext.packageName)
+                        )
+                        resetBlockedConfirm = false
+                    }) { Text(stringResource(R.string.reset)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { resetBlockedConfirm = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            )
+        }
+        return
     }
 
     Column(
@@ -178,28 +277,118 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.language_hint), style = MaterialTheme.typography.bodySmall)
-        LanguageRow(
-            selected = language == LocaleHelper.SYSTEM,
-            label = stringResource(R.string.language_system),
-            onClick = { selectLanguage(LocaleHelper.SYSTEM) }
-        )
-        LanguageRow(
-            selected = language == LocaleHelper.EN,
-            label = stringResource(R.string.language_english),
-            onClick = { selectLanguage(LocaleHelper.EN) }
-        )
-        LanguageRow(
-            selected = language == LocaleHelper.AR,
-            label = stringResource(R.string.language_arabic),
-            onClick = { selectLanguage(LocaleHelper.AR) }
-        )
+        // 1. Pairing first — primary HU job
+        Text(stringResource(R.string.car_channel), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.topic_label, prefs.topic), style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { showQr = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.show_pairing_qr))
+        }
+        Spacer(Modifier.height(8.dp))
+        if (webPairUrl != null) {
+            Button(onClick = { showWebQr = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.show_web_pairing_qr))
+            }
+        } else {
+            Text(
+                stringResource(R.string.web_pair_need_lan),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(Modifier.height(16.dp))
 
+        // 2. Who can send — awaiting vs paired (blocked is a separate page)
+        Text(stringResource(R.string.paired_devices_hint), style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.awaiting_approval), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        if (awaitingDevices.isEmpty()) {
+            Text(stringResource(R.string.no_awaiting_devices), style = MaterialTheme.typography.bodySmall)
+        } else {
+            awaitingDevices.forEach { device ->
+                val name = device.label.ifBlank { device.id }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name)
+                        Text(device.id, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = {
+                        prefs.upsertDevice(device.id, device.label, DeviceStatus.ALLOWED)
+                        RelayService.cancelPendingDeviceNotification(appContext, device.id)
+                        RelayService.publishPairOkAfterApprove(
+                            appContext, device.id, device.label
+                        )
+                        devicesTick++
+                    }) { Text(stringResource(R.string.device_approve)) }
+                    TextButton(onClick = {
+                        pendingAction = DeviceConfirmAction(
+                            DeviceConfirmKind.REJECT, device.id, name
+                        )
+                    }) { Text(stringResource(R.string.device_reject)) }
+                    TextButton(onClick = {
+                        pendingAction = DeviceConfirmAction(
+                            DeviceConfirmKind.BLOCK, device.id, name
+                        )
+                    }) { Text(stringResource(R.string.device_block)) }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.paired_devices), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        if (pairedOnly.isEmpty()) {
+            Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodySmall)
+        } else {
+            pairedOnly.forEach { device ->
+                val name = device.label.ifBlank { device.id }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name)
+                        Text(device.id, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = {
+                        pendingAction = DeviceConfirmAction(
+                            DeviceConfirmKind.REVOKE, device.id, name
+                        )
+                    }) { Text(stringResource(R.string.device_revoke)) }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(
+            onClick = { showBlockedPage = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.blocked_devices_open, blockedDevices.size))
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { resetPairedConfirm = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.reset_paired_devices))
+        }
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+
+        // 3. How pins arrive
         Text(stringResource(R.string.delivery_mode), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.delivery_mode_hint), style = MaterialTheme.typography.bodySmall)
         LanguageRow(
@@ -232,91 +421,11 @@ private fun SettingsScreen(
             )
         }
 
-
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(Modifier.height(16.dp))
 
-        Text(stringResource(R.string.car_channel), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.topic_label, prefs.topic), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { showQr = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.show_pairing_qr))
-        }
-        Spacer(Modifier.height(8.dp))
-        if (webPairUrl != null) {
-            Button(onClick = { showWebQr = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.show_web_pairing_qr))
-            }
-        } else {
-            Text(
-                stringResource(R.string.web_pair_need_lan),
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(16.dp))
-
-        Text(stringResource(R.string.paired_devices), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.paired_devices_hint), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        if (devices.isEmpty()) {
-            Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodySmall)
-        } else {
-            devices.forEach { device ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(device.label.ifBlank { device.id })
-                        Text(
-                            "${device.id} · ${device.status.wire}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    when (device.status) {
-                        DeviceStatus.PENDING -> {
-                            TextButton(onClick = {
-                                prefs.upsertDevice(device.id, device.label, DeviceStatus.ALLOWED)
-                                devicesTick++
-                            }) { Text(stringResource(R.string.device_approve)) }
-                            TextButton(onClick = {
-                                prefs.upsertDevice(device.id, device.label, DeviceStatus.BLOCKED)
-                                devicesTick++
-                            }) { Text(stringResource(R.string.device_block)) }
-                        }
-                        else -> {
-                            TextButton(onClick = {
-                                prefs.revokeDevice(device.id)
-                                devicesTick++
-                                appContext.sendBroadcast(
-                                    Intent(RelayService.ACTION_ALLOWLIST_CHANGED)
-                                        .setPackage(appContext.packageName)
-                                )
-                            }) { Text(stringResource(R.string.device_revoke)) }
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { resetPairedConfirm = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.reset_paired_devices))
-        }
-
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(16.dp))
-
+        // 4. What opens on a pin
         Text(stringResource(R.string.google_maps_section), style = MaterialTheme.typography.titleMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = !mapsPreview, onClick = {
@@ -348,7 +457,34 @@ private fun SettingsScreen(
             )
         }
 
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
         Spacer(Modifier.height(16.dp))
+
+        // 5. Language (infrequent)
+        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.language_hint), style = MaterialTheme.typography.bodySmall)
+        LanguageRow(
+            selected = language == LocaleHelper.SYSTEM,
+            label = stringResource(R.string.language_system),
+            onClick = { selectLanguage(LocaleHelper.SYSTEM) }
+        )
+        LanguageRow(
+            selected = language == LocaleHelper.EN,
+            label = stringResource(R.string.language_english),
+            onClick = { selectLanguage(LocaleHelper.EN) }
+        )
+        LanguageRow(
+            selected = language == LocaleHelper.AR,
+            label = stringResource(R.string.language_arabic),
+            onClick = { selectLanguage(LocaleHelper.AR) }
+        )
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+
+        // 6. Advanced + factory wipe last
         OutlinedTextField(
             value = relayServer,
             onValueChange = {
@@ -431,6 +567,14 @@ private fun SettingsScreen(
             }
         }
 
+        pendingAction?.let { action ->
+            DeviceConfirmDialog(
+                action = action,
+                onDismiss = { pendingAction = null },
+                onConfirm = { applyDeviceAction(action) }
+            )
+        }
+
         if (resetPairedConfirm) {
             AlertDialog(
                 onDismissRequest = { resetPairedConfirm = false },
@@ -486,6 +630,109 @@ private fun SettingsScreen(
                     }
                 }
             )
+        }
+    }
+}
+
+private enum class DeviceConfirmKind { REJECT, BLOCK, REVOKE, UNBLOCK }
+
+private data class DeviceConfirmAction(
+    val kind: DeviceConfirmKind,
+    val deviceId: String,
+    val label: String
+)
+
+@Composable
+private fun DeviceConfirmDialog(
+    action: DeviceConfirmAction,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val title = when (action.kind) {
+        DeviceConfirmKind.REJECT -> stringResource(R.string.confirm_reject_title)
+        DeviceConfirmKind.BLOCK -> stringResource(R.string.confirm_block_title)
+        DeviceConfirmKind.REVOKE -> stringResource(R.string.confirm_revoke_title)
+        DeviceConfirmKind.UNBLOCK -> stringResource(R.string.confirm_unblock_title)
+    }
+    val who = action.deviceId.ifBlank { action.label }
+    val body = when (action.kind) {
+        DeviceConfirmKind.REJECT -> stringResource(R.string.confirm_reject_body, who)
+        DeviceConfirmKind.BLOCK -> stringResource(R.string.confirm_block_body, who)
+        DeviceConfirmKind.REVOKE -> stringResource(R.string.confirm_revoke_body, action.label.ifBlank { who })
+        DeviceConfirmKind.UNBLOCK -> stringResource(R.string.confirm_unblock_body, who)
+    }
+    val confirmLabel = when (action.kind) {
+        DeviceConfirmKind.REJECT -> stringResource(R.string.device_reject)
+        DeviceConfirmKind.BLOCK -> stringResource(R.string.device_block)
+        DeviceConfirmKind.REVOKE -> stringResource(R.string.device_revoke)
+        DeviceConfirmKind.UNBLOCK -> stringResource(R.string.device_unblock)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(confirmLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun BlockedDevicesPage(
+    blockedDevices: List<DeviceRecord>,
+    onBack: () -> Unit,
+    onUnblock: (DeviceRecord) -> Unit,
+    onResetAll: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("←  ${stringResource(R.string.back)}")
+            }
+            Text(
+                stringResource(R.string.blocked_devices),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.blocked_devices_hint), style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(16.dp))
+        if (blockedDevices.isEmpty()) {
+            Text(stringResource(R.string.no_blocked_devices), style = MaterialTheme.typography.bodySmall)
+        } else {
+            blockedDevices.forEach { device ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(device.label.ifBlank { device.id })
+                        Text(device.id, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { onUnblock(device) }) {
+                        Text(stringResource(R.string.device_unblock))
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onResetAll,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.reset_blocked_devices))
+            }
         }
     }
 }
